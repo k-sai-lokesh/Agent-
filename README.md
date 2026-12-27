@@ -3,7 +3,8 @@
 **Multi-Agent Autonomous Data Analysis and Decision Engine**
 *Think Beyond Data. Decide with Intelligence.*
 
-Status: **Phase 1 (foundation)** is in place. Datasets, agents and analytics are not built yet.
+Status: **Phases 1 and 2** (foundation, accounts and sign-in) are in place. Datasets, agents and
+analytics are not built yet.
 See [docs/plan.md](docs/plan.md).
 
 ## Run with Docker (simplest)
@@ -14,7 +15,8 @@ In PowerShell, from the project folder, with Docker Desktop running:
 docker compose up --build
 ```
 
-Open http://localhost:8080. Both rows under "System status" should say **Online**.
+Open http://localhost:8080, create an account, and both rows under "System status" should say
+**Online**. Database tables are created automatically when the backend starts.
 
 ## Run for development (Windows)
 
@@ -33,7 +35,7 @@ already installed on your computer.
 To use your installed PostgreSQL instead, run this in `psql` or pgAdmin, one statement at a time:
 
 ```sql
-CREATE ROLE agentiq LOGIN PASSWORD 'agentiq';
+CREATE ROLE agentiq LOGIN CREATEDB PASSWORD 'agentiq';
 CREATE DATABASE agentiq OWNER agentiq;
 ```
 
@@ -46,6 +48,7 @@ cd backend
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt
+alembic upgrade head    # creates or updates the database tables
 uvicorn app.main:app --reload --port 8000
 ```
 
@@ -68,7 +71,7 @@ Open http://localhost:5173.
 
 ```powershell
 cd backend
-$env:TEST_DATABASE_URL = "postgresql+psycopg://agentiq:agentiq@localhost:5433/agentiq"
+$env:TEST_DATABASE_URL = "postgresql+psycopg://agentiq:agentiq@localhost:5433/agentiq_test"
 pytest
 
 cd ..\frontend
@@ -76,4 +79,19 @@ npm test
 npm run build
 ```
 
-Without `TEST_DATABASE_URL`, the one test that needs a real database is skipped.
+Tests **erase tables**, so they refuse any database whose name does not end in `_test`. The test
+database is created if it is missing. Without `TEST_DATABASE_URL`, database tests are skipped.
+
+## API
+
+Interactive documentation is at http://localhost:8000/docs.
+
+| Method and path | Purpose | Sign-in needed |
+|---|---|---|
+| `POST /api/auth/register` | Create an account and sign in | No |
+| `POST /api/auth/login` | Sign in | No |
+| `POST /api/auth/logout` | End this session | Yes |
+| `GET /api/auth/me` | Current user | Yes |
+| `GET /api/auth/sessions` | Your active sessions | Yes |
+| `DELETE /api/auth/sessions/{id}` | End one of your sessions | Yes |
+| `GET /health`, `GET /ready` | Process and database status | No |

@@ -7,8 +7,8 @@ Each phase adds its own screen as it goes, so there is always something to show.
 | Phase | Content | Status |
 |---|---|---|
 | 1 | Foundation: FastAPI, React, PostgreSQL, Docker files, tests | Done (containers not yet run) |
-| 2 | Users, login, database migrations, data isolation | Next |
-| 3 | CSV and Excel upload, safe storage, DatasetLoader | |
+| 2 | Users, login, database migrations, data isolation | Done |
+| 3 | CSV and Excel upload, safe storage, DatasetLoader | Next |
 | 4 | Profiling and data quality score | |
 | 5 | Allowlisted analytics tools | |
 | 6 | LangGraph state, supervisor, routing, execution trace | |

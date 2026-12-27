@@ -1,46 +1,103 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
-import { getHealth, getReadiness } from "./services/api";
+import * as api from "./services/api";
 
 vi.mock("./services/api");
 
-function renderApp() {
+const asha = {
+  id: "1",
+  email: "asha@example.com",
+  full_name: "Asha",
+  created_at: "2026-12-27T00:00:00Z",
+};
+
+function renderAt(path: string) {
   const client = new QueryClient();
   client.setDefaultOptions({ queries: { retryDelay: 0 } });
   render(
     <QueryClientProvider client={client}>
-      <App />
+      <MemoryRouter initialEntries={[path]}>
+        <App />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
+  return userEvent.setup();
 }
 
 const row = (name: string) => screen.getByText(name).closest("li")!;
 
-describe("App system status", () => {
-  beforeEach(() => vi.resetAllMocks());
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(api.getHealth).mockResolvedValue({ status: "ok", service: "AgentIQ", version: "0.2.0" });
+  vi.mocked(api.getReadiness).mockResolvedValue({ status: "ready", database: "up" });
+  vi.mocked(api.errorMessage).mockReturnValue("Wrong email or password");
+});
 
-  it("shows both services online", async () => {
-    vi.mocked(getHealth).mockResolvedValue({ status: "ok", service: "AgentIQ", version: "0.1.0" });
-    vi.mocked(getReadiness).mockResolvedValue({ status: "ready", database: "up" });
-    renderApp();
-    await vi.waitFor(() => expect(row("Database")).toHaveTextContent("Online"));
-    expect(row("API")).toHaveTextContent("Online");
+describe("authentication", () => {
+  it("sends a signed-out visitor to the sign-in page", async () => {
+    vi.mocked(api.getCurrentUser).mockResolvedValue(null);
+    renderAt("/");
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+  });
+
+  it("signs in and shows the home page, then signs out", async () => {
+    vi.mocked(api.getCurrentUser).mockResolvedValue(null);
+    vi.mocked(api.login).mockResolvedValue(asha);
+    vi.mocked(api.logout).mockResolvedValue();
+    const user = renderAt("/login");
+
+    await user.type(await screen.findByLabelText("Email"), asha.email);
+    await user.type(screen.getByLabelText("Password"), "correct-horse-battery");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+    expect(await screen.findByText("Welcome, Asha")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+  });
+
+  it("shows the server's error when sign-in fails", async () => {
+    vi.mocked(api.getCurrentUser).mockResolvedValue(null);
+    vi.mocked(api.login).mockRejectedValue(new Error("401"));
+    const user = renderAt("/login");
+    await user.type(await screen.findByLabelText("Email"), asha.email);
+    await user.type(screen.getByLabelText("Password"), "wrong");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Wrong email or password");
+  });
+
+  it("checks the registration form before calling the server", async () => {
+    vi.mocked(api.getCurrentUser).mockResolvedValue(null);
+    const user = renderAt("/register");
+    await user.type(await screen.findByLabelText("Password"), "short");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByText("Use at least 10 characters")).toBeInTheDocument();
+    expect(screen.getByText("Enter your name")).toBeInTheDocument();
+    expect(api.register).not.toHaveBeenCalled();
+  });
+});
+
+describe("system status", () => {
+  beforeEach(() => {
+    vi.mocked(api.getCurrentUser).mockResolvedValue(asha);
   });
 
   it("shows the database offline while the API is up", async () => {
-    vi.mocked(getHealth).mockResolvedValue({ status: "ok", service: "AgentIQ", version: "0.1.0" });
-    vi.mocked(getReadiness).mockResolvedValue({ status: "not_ready", database: "down" });
-    renderApp();
+    vi.mocked(api.getReadiness).mockResolvedValue({ status: "not_ready", database: "down" });
+    renderAt("/");
+    await screen.findByText("Welcome, Asha");
     await vi.waitFor(() => expect(row("Database")).toHaveTextContent("Offline"));
     expect(row("API")).toHaveTextContent("Online");
   });
 
   it("shows everything offline when the API cannot be reached", async () => {
-    vi.mocked(getHealth).mockRejectedValue(new Error("network"));
-    vi.mocked(getReadiness).mockRejectedValue(new Error("network"));
-    renderApp();
+    vi.mocked(api.getHealth).mockRejectedValue(new Error("network"));
+    vi.mocked(api.getReadiness).mockRejectedValue(new Error("network"));
+    renderAt("/");
+    await screen.findByText("Welcome, Asha");
     await vi.waitFor(() => expect(row("API")).toHaveTextContent("Offline"));
     await vi.waitFor(() => expect(row("Database")).toHaveTextContent("Offline"));
   });

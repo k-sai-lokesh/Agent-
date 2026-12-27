@@ -4,12 +4,14 @@ import logging
 import time
 import uuid
 from collections.abc import Awaitable, Callable
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import health
+from app.api import auth, health
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 
@@ -20,6 +22,24 @@ def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging(settings.log_level)
     app = FastAPI(title=settings.app_name, version=settings.app_version)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(_: Request, error: RequestValidationError) -> JSONResponse:
+        # The default response repeats what was sent, which could include a password.
+        details = [{"loc": e["loc"], "msg": e["msg"], "type": e["type"]} for e in error.errors()]
+        return JSONResponse({"detail": details}, status_code=422)
+
+    @app.middleware("http")
+    async def block_cross_site_writes(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        # CSRF defence: browsers send Origin on writes, so refuse ones from other sites.
+        origin = request.headers.get("origin")
+        if request.method not in {"GET", "HEAD", "OPTIONS"} and origin:
+            same_host = urlsplit(origin).netloc == request.headers.get("host")
+            if origin != settings.frontend_url and not same_host:
+                return JSONResponse({"detail": "Origin not allowed"}, status_code=403)
+        return await call_next(request)
 
     @app.middleware("http")
     async def log_requests(
@@ -56,6 +76,7 @@ def create_app() -> FastAPI:
         allow_headers=["Authorization", "Content-Type"],
     )
     app.include_router(health.router)
+    app.include_router(auth.router)
     return app
 
 

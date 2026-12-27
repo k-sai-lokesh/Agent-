@@ -13,10 +13,13 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ROOT_ENV_FILE, extra="ignore")
 
     app_name: str = "AgentIQ"
-    app_version: str = "0.1.0"
+    app_version: str = "0.2.0"
     log_level: str = "INFO"
     database_url: str = "postgresql+psycopg://agentiq:agentiq@localhost:5433/agentiq"
     frontend_url: str = "http://localhost:5173"
+    session_hours: int = 24
+    # Set true wherever the site is served over HTTPS.
+    cookie_secure: bool = False
 
 
 @lru_cache
