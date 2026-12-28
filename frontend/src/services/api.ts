@@ -1,5 +1,5 @@
 import axios from "axios";
-import type { LoginData, RegisterData, User } from "../types/auth";
+import type { LoginData, RegisterData, Session, User } from "../types/auth";
 import type { Health, Readiness } from "../types/health";
 
 // Empty base URL = same origin (Vite proxy in development, Nginx in Docker).
@@ -40,6 +40,10 @@ export async function logout(): Promise<void> {
   await api.post("/api/auth/logout", null, {
     validateStatus: (status) => status === 204 || status === 401,
   });
+}
+
+export async function listSessions(): Promise<Session[]> {
+  return (await api.get<Session[]>("/api/auth/sessions")).data;
 }
 
 export function errorMessage(error: unknown): string {

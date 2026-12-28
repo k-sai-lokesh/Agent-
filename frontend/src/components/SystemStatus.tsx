@@ -1,5 +1,6 @@
 import { useSystemStatus } from "../hooks/useSystemStatus";
 import StatusRow, { type ServiceState } from "./StatusRow";
+import Panel from "./visual/Panel";
 
 export default function SystemStatus() {
   const { health, readiness } = useSystemStatus();
@@ -12,17 +13,11 @@ export default function SystemStatus() {
       : "down";
 
   return (
-    <section
-      aria-labelledby="status-heading"
-      className="rounded-lg border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
-    >
-      <h2 id="status-heading" className="font-medium">
-        System status
-      </h2>
-      <ul aria-live="polite" className="mt-2 divide-y divide-slate-200 dark:divide-slate-800">
+    <Panel title="System status">
+      <ul aria-live="polite" className="divide-y divide-slate-200 dark:divide-indigo-400/20">
         <StatusRow name="API" state={apiState} />
         <StatusRow name="Database" state={databaseState} />
       </ul>
-    </section>
+    </Panel>
   );
 }

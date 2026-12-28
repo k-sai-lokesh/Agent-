@@ -21,6 +21,10 @@ Each phase adds its own screen as it goes, so there is always something to show.
 
 ## Decisions
 
+- **Look and motion:** navy dashboard with a breathing wireframe, pulsing agent dots and a theme
+  switch. Motion stops when the system asks for reduced motion. Charts that only decorate are
+  labelled; charts showing real results will not scroll or move their values.
+
 - **LLM:** Gemini first, behind a provider interface. A rule-based mode works without a key,
   and the UI will say which mode ran.
 - **Live agent updates:** Server-Sent Events. Updates only flow from server to browser,

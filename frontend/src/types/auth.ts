@@ -5,6 +5,13 @@ export interface User {
   created_at: string;
 }
 
+export interface Session {
+  id: string;
+  created_at: string;
+  expires_at: string;
+  current: boolean;
+}
+
 export interface LoginData {
   email: string;
   password: string;

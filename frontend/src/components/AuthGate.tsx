@@ -20,6 +20,6 @@ export default function AuthGate({ signedIn }: { signedIn: boolean }) {
     );
   }
   if (signedIn && !user) return <Navigate to="/login" replace />;
-  if (!signedIn && user) return <Navigate to="/" replace />;
+  if (!signedIn && user) return <Navigate to="/dashboard" replace />;
   return <Outlet />;
 }

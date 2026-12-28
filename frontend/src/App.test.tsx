@@ -35,12 +35,15 @@ beforeEach(() => {
   vi.mocked(api.getHealth).mockResolvedValue({ status: "ok", service: "AgentIQ", version: "0.2.0" });
   vi.mocked(api.getReadiness).mockResolvedValue({ status: "ready", database: "up" });
   vi.mocked(api.errorMessage).mockReturnValue("Wrong email or password");
+  vi.mocked(api.listSessions).mockResolvedValue([
+    { id: "s1", created_at: asha.created_at, expires_at: asha.created_at, current: true },
+  ]);
 });
 
 describe("authentication", () => {
   it("sends a signed-out visitor to the sign-in page", async () => {
     vi.mocked(api.getCurrentUser).mockResolvedValue(null);
-    renderAt("/");
+    renderAt("/dashboard");
     expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
   });
 
@@ -80,6 +83,31 @@ describe("authentication", () => {
   });
 });
 
+describe("landing page and dashboard", () => {
+  it("is public and labels its moving charts as decoration", () => {
+    renderAt("/");
+    expect(screen.getByRole("link", { name: "Get started" })).toBeInTheDocument();
+    expect(screen.getByText(/decoration, not real data/)).toBeInTheDocument();
+    expect(api.listSessions).not.toHaveBeenCalled();
+  });
+
+  it("shows only true figures on the dashboard", async () => {
+    vi.mocked(api.getCurrentUser).mockResolvedValue(asha);
+    renderAt("/dashboard");
+    expect(await screen.findByText(/this device/)).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "0 of 10 agents ready" })).toBeInTheDocument();
+  });
+
+  it("switches theme and remembers it", async () => {
+    document.documentElement.classList.add("dark");
+    const user = renderAt("/");
+    await user.click(screen.getByRole("button", { name: "Light theme" }));
+    expect(document.documentElement).not.toHaveClass("dark");
+    expect(localStorage.getItem("agentiq-theme")).toBe("light");
+    localStorage.clear();
+  });
+});
+
 describe("system status", () => {
   beforeEach(() => {
     vi.mocked(api.getCurrentUser).mockResolvedValue(asha);
@@ -87,7 +115,7 @@ describe("system status", () => {
 
   it("shows the database offline while the API is up", async () => {
     vi.mocked(api.getReadiness).mockResolvedValue({ status: "not_ready", database: "down" });
-    renderAt("/");
+    renderAt("/dashboard");
     await screen.findByText("Welcome, Asha");
     await vi.waitFor(() => expect(row("Database")).toHaveTextContent("Offline"));
     expect(row("API")).toHaveTextContent("Online");
@@ -96,7 +124,7 @@ describe("system status", () => {
   it("shows everything offline when the API cannot be reached", async () => {
     vi.mocked(api.getHealth).mockRejectedValue(new Error("network"));
     vi.mocked(api.getReadiness).mockRejectedValue(new Error("network"));
-    renderAt("/");
+    renderAt("/dashboard");
     await screen.findByText("Welcome, Asha");
     await vi.waitFor(() => expect(row("API")).toHaveTextContent("Offline"));
     await vi.waitFor(() => expect(row("Database")).toHaveTextContent("Offline"));

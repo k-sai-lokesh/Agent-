@@ -1,5 +1,103 @@
 @import "tailwindcss";
 
+/* Theme is chosen by a class, so the user can switch it. Dark is the default. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 body {
-  @apply bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
+  @apply bg-slate-50 text-slate-900 antialiased dark:bg-[#060b26] dark:text-slate-100;
+}
+
+/*
+ * Motion. Every duration divides 12 seconds, matching the mesh, so the whole screen
+ * loops as one. Frames and layout never move: only light, opacity and chart contents.
+ */
+.anim-flow {
+  animation: flow 12s linear infinite;
+}
+.anim-shimmer {
+  opacity: 0.55;
+  animation: shimmer 4s linear infinite;
+}
+.anim-breathe {
+  animation: breathe 4s ease-in-out infinite;
+}
+.anim-orbit {
+  animation: orbit 6s linear infinite;
+}
+.anim-dot {
+  animation: dot 3s ease-in-out infinite;
+}
+.anim-glimmer {
+  background: linear-gradient(100deg, transparent 35%, rgb(103 232 249 / 0.12) 50%, transparent 65%)
+    no-repeat;
+  background-size: 250% 100%;
+  background-position: 150% 0;
+  animation: glimmer 6s ease-in-out infinite;
+}
+.anim-sheen {
+  background: linear-gradient(90deg, transparent, rgb(34 211 238 / 0.8), rgb(129 140 248 / 0.8), transparent)
+    no-repeat;
+  background-size: 40% 100%;
+  animation: sheen 12s linear infinite;
+}
+
+@keyframes flow {
+  to {
+    transform: translateX(-300px);
+  }
+}
+@keyframes shimmer {
+  to {
+    stroke-dashoffset: -300;
+  }
+}
+@keyframes breathe {
+  50% {
+    opacity: 0.55;
+  }
+}
+@keyframes orbit {
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+@keyframes dot {
+  0%,
+  100% {
+    opacity: 0.45;
+    box-shadow: 0 0 0 0 transparent;
+  }
+  30% {
+    opacity: 1;
+    box-shadow: 0 0 10px 2px currentColor;
+  }
+}
+@keyframes glimmer {
+  0% {
+    background-position: 150% 0;
+  }
+  50%,
+  100% {
+    background-position: -150% 0;
+  }
+}
+@keyframes sheen {
+  from {
+    background-position: -70% 0;
+  }
+  to {
+    background-position: 170% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-flow,
+  .anim-shimmer,
+  .anim-breathe,
+  .anim-orbit,
+  .anim-dot,
+  .anim-glimmer,
+  .anim-sheen {
+    animation: none;
+  }
 }
