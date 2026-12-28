@@ -4,7 +4,6 @@ import AgentList from "../components/visual/AgentList";
 import FlowChart from "../components/visual/FlowChart";
 import Panel from "../components/visual/Panel";
 import PulseGauge from "../components/visual/PulseGauge";
-import WireMesh from "../components/visual/WireMesh";
 import { agents } from "../data/agents";
 
 const levels = [
@@ -43,9 +42,12 @@ export default function LandingPage() {
           <Panel title="Planned agents">
             <AgentList />
           </Panel>
-          <div className="min-h-80 overflow-hidden rounded-xl border border-indigo-400/20 bg-[#070d2e]">
-            <WireMesh />
-          </div>
+          {/* A clear window: the background mesh rests here. */}
+          <div
+            data-mesh-anchor="1"
+            data-mesh-size="1.12"
+            className="min-h-80 rounded-xl border border-slate-200 dark:border-indigo-400/20"
+          />
           <div className="grid gap-3">
             <Panel title="Trend preview">
               <FlowChart color="violet" seed={1} />

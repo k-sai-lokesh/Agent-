@@ -1,23 +1,64 @@
 /**
- * Geometry for the animated wireframe. Every movement uses a whole-number multiple of
+ * Pure maths for the animated wireframe. Ambient movement uses whole-number multiples of
  * `phase` (0 to 2π), so the last frame of a loop is exactly the first one.
  */
 export const LOOP_SECONDS = 12;
 export const TAU = Math.PI * 2;
-const TILT = 0.95; // fixed viewing angle: the camera never moves
+export const BASE_PITCH = 0.95; // resting viewing angle
+export const MAX_TILT = (18 * Math.PI) / 180; // how far it turns toward the cursor
+export const IDLE_MS = 4000;
 
-export interface Point {
+export interface Point3 {
   x: number;
   y: number;
+  z: number;
 }
 
-/** A point on a rippling ring-shaped surface, projected without perspective. */
-export function meshPoint(u: number, v: number, phase: number): Point {
+export interface Projected {
+  x: number;
+  y: number;
+  /** Positive is nearer to the viewer. */
+  depth: number;
+}
+
+/** A point on a rippling ring-shaped surface. `thickness` shrinks it to make an inner core. */
+export function meshPoint(u: number, v: number, phase: number, thickness = 1): Point3 {
   const tube =
-    0.4 * (1 + 0.32 * Math.sin(3 * u + phase) + 0.18 * Math.sin(2 * v + 2 * u - phase));
+    thickness *
+    0.4 *
+    (1 + 0.32 * Math.sin(3 * u + phase) + 0.18 * Math.sin(2 * v + 2 * u - phase));
   const ring = 1 + 0.12 * Math.sin(2 * u - phase);
-  const x = (ring + tube * Math.cos(v)) * Math.cos(u);
-  const depth = (ring + tube * Math.cos(v)) * Math.sin(u);
-  const height = tube * Math.sin(v) + 0.2 * Math.sin(2 * u + phase);
-  return { x, y: depth * Math.cos(TILT) + height * Math.sin(TILT) };
+  return {
+    x: (ring + tube * Math.cos(v)) * Math.cos(u),
+    y: tube * Math.sin(v) + 0.2 * Math.sin(2 * u + phase),
+    z: (ring + tube * Math.cos(v)) * Math.sin(u),
+  };
+}
+
+/** Returns a function that views a point from the resting angle, then turns it. */
+export function projector(yaw: number, pitch: number): (p: Point3) => Projected {
+  const [sb, cb] = [Math.sin(BASE_PITCH), Math.cos(BASE_PITCH)];
+  const [sy, cy] = [Math.sin(yaw), Math.cos(yaw)];
+  const [sp, cp] = [Math.sin(pitch), Math.cos(pitch)];
+  return (p) => {
+    const down = p.z * cb + p.y * sb;
+    const near = p.z * sb - p.y * cb;
+    const x = p.x * cy + near * sy;
+    const turned = -p.x * sy + near * cy;
+    const y = down * cp + turned * sp;
+    const depth = -down * sp + turned * cp;
+    const perspective = 1 / (1 - depth * 0.09);
+    return { x: x * perspective, y: y * perspective, depth };
+  };
+}
+
+/** Move toward a target by the same amount per second at any frame rate. */
+export function damp(current: number, target: number, seconds: number, ease = 0.065): number {
+  return current + (target - current) * (1 - Math.pow(1 - ease, seconds * 60));
+}
+
+/** Screen position as -1 to +1 from the middle of the viewport. */
+export function normalizePointer(x: number, y: number, width: number, height: number) {
+  const clamp = (value: number) => Math.max(-1, Math.min(1, value));
+  return { x: clamp((x / width) * 2 - 1), y: clamp((y / height) * 2 - 1) };
 }

@@ -4,7 +4,6 @@ import ThemeToggle from "../components/ThemeToggle";
 import AgentList from "../components/visual/AgentList";
 import Panel from "../components/visual/Panel";
 import PulseGauge from "../components/visual/PulseGauge";
-import WireMesh from "../components/visual/WireMesh";
 import { agents } from "../data/agents";
 import { useCurrentUser, useLogout } from "../hooks/useAuth";
 import { errorMessage, listSessions } from "../services/api";
@@ -41,16 +40,15 @@ export default function HomePage() {
           <AgentList showStatus />
         </Panel>
 
-        <div className="relative min-h-96 overflow-hidden rounded-xl border border-indigo-400/20 bg-[#070d2e] text-slate-100">
-          <div className="absolute inset-x-0 bottom-0 top-20">
-            <WireMesh />
-          </div>
-          <div className="relative p-5">
-            <h1 className="text-xl font-semibold">Welcome, {user?.full_name}</h1>
-            <p className="mt-1 text-sm text-slate-300">
-              Signed in as {user?.email}. Dataset upload arrives in the next phase.
-            </p>
-          </div>
+        {/* Softer behind the dashboard, so the text stays easy to read. */}
+        <div
+          data-mesh-anchor="0.6"
+          className="min-h-96 rounded-xl border border-slate-200 p-5 dark:border-indigo-400/20"
+        >
+          <h1 className="text-xl font-semibold">Welcome, {user?.full_name}</h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+            Signed in as {user?.email}. Dataset upload arrives in the next phase.
+          </p>
         </div>
 
         <div className="grid content-start gap-3">

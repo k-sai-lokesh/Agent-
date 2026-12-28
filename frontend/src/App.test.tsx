@@ -91,6 +91,16 @@ describe("landing page and dashboard", () => {
     expect(api.listSessions).not.toHaveBeenCalled();
   });
 
+  it("keeps one click-through background canvas across pages", async () => {
+    vi.mocked(api.getCurrentUser).mockResolvedValue(null);
+    const user = renderAt("/");
+    const canvas = screen.getByTestId("mesh-background");
+    expect(canvas).toHaveClass("pointer-events-none", "fixed");
+    await user.click(screen.getByRole("link", { name: "Sign in" }));
+    await screen.findByRole("heading", { name: "Sign in" });
+    expect(screen.getByTestId("mesh-background")).toBe(canvas);
+  });
+
   it("shows only true figures on the dashboard", async () => {
     vi.mocked(api.getCurrentUser).mockResolvedValue(asha);
     renderAt("/dashboard");
