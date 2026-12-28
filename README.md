@@ -7,39 +7,24 @@ Status: **Phases 1 and 2** (foundation, accounts and sign-in) are in place. Data
 analytics are not built yet.
 See [docs/plan.md](docs/plan.md).
 
-## Run with Docker (simplest)
+## Run on Windows
 
-In PowerShell, from the project folder, with Docker Desktop running:
+Needs Python 3.11 or newer, Node.js 22 and PostgreSQL. Docker is not needed.
 
-```powershell
-docker compose up --build
-```
+**1. Database and settings**
 
-Open http://localhost:8080, create an account, and both rows under "System status" should say
-**Online**. Database tables are created automatically when the backend starts.
-
-## Run for development (Windows)
-
-Needs Python 3.11 or newer and Node.js 22.
-
-**1. Settings and database**
-
-```powershell
-Copy-Item .env.example .env
-docker compose up -d db
-```
-
-The Docker database listens on port **5433**, so it does not clash with a PostgreSQL
-already installed on your computer.
-
-To use your installed PostgreSQL instead, run this in `psql` or pgAdmin, one statement at a time:
+In pgAdmin (Query Tool) or `psql`, run these one statement at a time:
 
 ```sql
 CREATE ROLE agentiq LOGIN CREATEDB PASSWORD 'agentiq';
 CREATE DATABASE agentiq OWNER agentiq;
 ```
 
-Then change `5433` to `5432` in `DATABASE_URL` inside `.env`.
+Then, in PowerShell from the project folder:
+
+```powershell
+Copy-Item .env.example .env
+```
 
 **2. Backend** (first terminal)
 
@@ -67,11 +52,16 @@ npm run dev
 
 Open http://localhost:5173.
 
+## Optional: run with Docker
+
+Only if Docker Desktop is installed: `docker compose up --build`, then open
+http://localhost:8080. The Docker setup has not been run yet.
+
 ## Tests
 
 ```powershell
 cd backend
-$env:TEST_DATABASE_URL = "postgresql+psycopg://agentiq:agentiq@localhost:5433/agentiq_test"
+$env:TEST_DATABASE_URL = "postgresql+psycopg://agentiq:agentiq@localhost:5432/agentiq_test"
 pytest
 
 cd ..\frontend
