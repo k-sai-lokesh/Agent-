@@ -52,6 +52,9 @@ export default function HomePage() {
                     <Link to={`/datasets/${dataset.id}`} className="underline">
                       {dataset.name}
                     </Link>
+                    {dataset.quality_score !== null && (
+                      <span className="text-slate-500"> · quality {dataset.quality_score}</span>
+                    )}
                   </li>
                 ))}
               </ul>

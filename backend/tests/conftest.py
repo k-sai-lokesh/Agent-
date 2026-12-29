@@ -20,6 +20,7 @@ from app.main import app
 from app.security.rate_limit import (
     ip_limiter,
     login_limiter,
+    profile_limiter,
     register_limiter,
     upload_limiter,
 )
@@ -66,7 +67,13 @@ def database(
     monkeypatch.setattr(session, "get_engine", lambda: test_engine)
     # Uploads go to a throwaway folder, never the real storage.
     monkeypatch.setattr(get_settings(), "storage_path", tmp_path / "storage")
-    for limiter in (login_limiter, ip_limiter, register_limiter, upload_limiter):
+    for limiter in (
+        login_limiter,
+        ip_limiter,
+        register_limiter,
+        upload_limiter,
+        profile_limiter,
+    ):
         limiter.reset()
     return test_engine
 

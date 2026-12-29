@@ -2,8 +2,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import Panel from "../components/visual/Panel";
 import { errorMessage } from "../services/api";
-import { deleteDataset, getDataset, getPreview, getSchema } from "../services/datasets";
+import {
+  deleteDataset,
+  getDataset,
+  getPreview,
+  getQuality,
+  getSchema,
+} from "../services/datasets";
 import { bytes, count } from "./format";
+import QualityPanel from "./QualityPanel";
+import { summarise } from "./summarise";
 
 const cell = "border-b border-slate-200 px-2 py-1 text-left dark:border-indigo-400/15";
 
@@ -28,6 +36,10 @@ export default function DatasetView({ id, onDeleted }: { id: string; onDeleted: 
     queryKey: ["datasets", id, "preview", sheet],
     queryFn: () => getPreview(id, sheet),
   });
+  const quality = useQuery({
+    queryKey: ["datasets", id, "quality"],
+    queryFn: () => getQuality(id),
+  });
   const remove = useMutation({
     mutationFn: () => deleteDataset(id),
     onSuccess: async () => {
@@ -41,6 +53,7 @@ export default function DatasetView({ id, onDeleted }: { id: string; onDeleted: 
   if (detail.isError) return <Problem error={detail.error} />;
   const data = detail.data;
   const info = data.sheets[sheet] ?? data.sheets[0]!;
+  const checked = quality.data?.sheets[sheet];
   const facts = [
     ["Rows", count(info.row_count)],
     ["Columns", count(info.column_count)],
@@ -122,6 +135,9 @@ export default function DatasetView({ id, onDeleted }: { id: string; onDeleted: 
         )}
       </Panel>
 
+      {quality.isError && <Problem error={quality.error} />}
+      {quality.data !== undefined && <QualityPanel id={id} sheet={sheet} report={quality.data} />}
+
       <Panel title="Columns" className="min-w-0">
         {schema.isPending && <p className="text-sm">Loading…</p>}
         {schema.isError && <Problem error={schema.error} />}
@@ -135,7 +151,13 @@ export default function DatasetView({ id, onDeleted }: { id: string; onDeleted: 
             <table className="w-full text-sm">
               <thead>
                 <tr>
-                  {["Column", "Type", "Missing", "Distinct values"].map((title) => (
+                  {[
+                    "Column",
+                    "Type",
+                    "Missing",
+                    "Distinct values",
+                    ...(checked ? ["Quality", "Contents"] : []),
+                  ].map((title) => (
                     <th key={title} scope="col" className={cell}>
                       {title}
                     </th>
@@ -151,6 +173,12 @@ export default function DatasetView({ id, onDeleted }: { id: string; onDeleted: 
                     <td className={cell}>{column.kind}</td>
                     <td className={cell}>{count(column.missing_count)}</td>
                     <td className={cell}>{count(column.unique_count)}</td>
+                    {checked?.columns[column.position] && (
+                      <>
+                        <td className={cell}>{checked.columns[column.position]!.score}</td>
+                        <td className={cell}>{summarise(checked.columns[column.position]!)}</td>
+                      </>
+                    )}
                   </tr>
                 ))}
               </tbody>

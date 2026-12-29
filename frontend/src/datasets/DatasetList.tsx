@@ -89,6 +89,7 @@ export default function DatasetList({ selected }: { selected?: string }) {
                 {dataset.sheet_count > 1
                   ? `${count(dataset.row_count)} rows in ${dataset.sheet_count} sheets`
                   : `${count(dataset.row_count)} rows, ${dataset.column_count} columns`}
+                {dataset.quality_score !== null && ` · quality ${dataset.quality_score}`}
               </span>
             </Link>
           </li>

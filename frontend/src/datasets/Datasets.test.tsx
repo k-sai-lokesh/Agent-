@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import DatasetsPage from "../pages/DatasetsPage";
 import * as api from "../services/api";
 import * as datasets from "../services/datasets";
-import type { DatasetDetail, SheetInfo } from "../types/datasets";
+import type { DatasetDetail, QualityReport, SheetInfo } from "../types/datasets";
 
 vi.mock("../services/api");
 vi.mock("../services/datasets");
@@ -33,7 +33,42 @@ const sales: DatasetDetail = {
   sheet_count: 1,
   row_count: 1200,
   column_count: 2,
+  quality_score: 98.5,
   sheets: [sheet],
+};
+
+const report: QualityReport = {
+  score: 98.5,
+  sheets: [
+    {
+      position: 0,
+      name: "data",
+      score: 98.5,
+      row_count: 1200,
+      column_count: 2,
+      dimensions: [
+        { key: "completeness", label: "Completeness", score: 99.8, problems: 4, checked: 2400 },
+        { key: "uniqueness", label: "Uniqueness", score: 99.7, problems: 3, checked: 1200 },
+      ],
+      issues: [{ severity: "low", column: "units", message: "4 value(s) are missing (0.3%)." }],
+      columns: [
+        {
+          name: "units",
+          kind: "numeric",
+          score: 99.6,
+          missing_count: 4,
+          unique_count: 9,
+          invalid_count: 0,
+          inconsistent_count: 0,
+          outliers: null,
+          stats: { min: 1, max: 29, mean: 9.5, median: 9, std: 3 },
+          first_date: null,
+          last_date: null,
+          top_values: [],
+        },
+      ],
+    },
+  ],
 };
 
 function renderAt(path: string) {
@@ -63,6 +98,7 @@ beforeEach(() => {
       { position: 0, name: "units", kind: "numeric", dtype: "Int64", missing_count: 4, unique_count: 9 },
     ],
   });
+  vi.mocked(datasets.getQuality).mockResolvedValue(report);
   vi.mocked(datasets.getPreview).mockResolvedValue({
     sheet: 0,
     columns: ["units", "region"],
@@ -81,6 +117,27 @@ describe("datasets page", () => {
     const preview = await screen.findByRole("region", { name: "Data preview" });
     expect(within(preview).getByText("missing")).toBeInTheDocument();
     expect(screen.getByText("First 1 of 1,200 rows.")).toBeInTheDocument();
+  });
+
+  it("shows the score, how it was reached and what was found", async () => {
+    renderAt("/datasets/d1");
+    expect(await screen.findByRole("meter", { name: "Completeness" })).toHaveAttribute(
+      "aria-valuenow",
+      "99.8",
+    );
+    expect(screen.getByText("4 of 2,400 cells missing")).toBeInTheDocument();
+    expect(screen.getByText(/4 value\(s\) are missing/)).toBeInTheDocument();
+    expect(screen.getByText("How is this score calculated?")).toBeInTheDocument();
+    expect(await screen.findByText("1 to 29, median 9")).toBeInTheDocument();
+  });
+
+  it("offers a check for a dataset that has no report", async () => {
+    vi.mocked(datasets.getQuality).mockResolvedValue(null);
+    vi.mocked(datasets.checkQuality).mockResolvedValue(report);
+    const user = renderAt("/datasets/d1");
+    await user.click(await screen.findByRole("button", { name: "Check quality" }));
+    expect(datasets.checkQuality).toHaveBeenCalledWith("d1");
+    expect(await screen.findByRole("meter", { name: "Uniqueness" })).toBeInTheDocument();
   });
 
   it("uploads the chosen file with the header setting", async () => {

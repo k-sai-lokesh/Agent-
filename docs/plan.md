@@ -9,8 +9,8 @@ Each phase adds its own screen as it goes, so there is always something to show.
 | 1 | Foundation: FastAPI, React, PostgreSQL, Docker files, tests | Done (containers not yet run) |
 | 2 | Users, login, database migrations, data isolation | Done |
 | 3 | CSV and Excel upload, safe storage, DatasetLoader | Done |
-| 4 | Profiling and data quality score | Next |
-| 5 | Allowlisted analytics tools | |
+| 4 | Profiling and data quality score | Done |
+| 5 | Allowlisted analytics tools | Next |
 | 6 | LangGraph state, supervisor, routing, execution trace | |
 | 7 | Descriptive and diagnostic agents, analytics workspace | |
 | 8 | Predictive and prescriptive agents, what-if | |

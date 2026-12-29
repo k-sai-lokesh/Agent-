@@ -3,8 +3,8 @@
 **Multi-Agent Autonomous Data Analysis and Decision Engine**
 *Think Beyond Data. Decide with Intelligence.*
 
-Status: **Phases 1 to 3** are in place: foundation, accounts, and CSV/Excel dataset upload with
-column detection, preview and delete. Data quality scoring, analytics and agents are not built yet.
+Status: **Phases 1 to 4** are in place: foundation, accounts, CSV/Excel dataset upload, and data
+quality checks with a score. Analytics and agents are not built yet.
 See [docs/plan.md](docs/plan.md).
 
 ## Run on Windows
@@ -58,7 +58,8 @@ Open http://localhost:5173.
 ## Datasets
 
 Sign in, open **Datasets**, and upload a `.csv`, `.tsv`, `.xlsx` or `.xls` file. Files in
-[datasets/sample](datasets/sample) (invented data) are there to try.
+[datasets/sample](datasets/sample) (invented data) are there to try. Each upload is checked for
+quality; [how the score is worked out](docs/phase-4-explained.md).
 
 Limits: 20 MB per file, 200,000 rows, 500 columns, 3 million cells, 20 worksheets, 50 datasets per
 user. The size and dataset limits can be changed in `.env`. Uploaded files are kept in the
@@ -101,5 +102,7 @@ Interactive documentation is at http://localhost:8000/docs.
 | `GET /api/datasets/{id}` | One dataset and its worksheets | Yes |
 | `GET /api/datasets/{id}/schema` | Column types, missing and distinct counts (`sheet`) | Yes |
 | `GET /api/datasets/{id}/preview` | First rows (`sheet`, `limit`) | Yes |
+| `GET /api/datasets/{id}/quality` | The saved quality report | Yes |
+| `POST /api/datasets/{id}/profile` | Check quality again and save it | Yes |
 | `DELETE /api/datasets/{id}` | Delete a dataset and its file | Yes |
 | `GET /health`, `GET /ready` | Process and database status | No |

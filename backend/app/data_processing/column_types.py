@@ -112,6 +112,22 @@ def _date(name: str, present: pd.Series) -> Column | None:
     return Column(parsed, "date", notes)
 
 
+def type_mismatch(present: pd.Series) -> tuple[str, pd.Series] | None:
+    """For a text column that is mostly numbers or dates: which values do not fit?
+
+    Returns the expected type and a True/False series (True = fits), or None when the
+    column is not mostly one type. Both the upload warning and the quality check use this.
+    """
+    for label, fits_type in (
+        ("numbers", lambda v: _to_number(v, False) is not None),
+        ("dates", lambda v: any(p.match(v) for _, p in _DATE_FORMATS)),
+    ):
+        fits = present.map(fits_type).astype(bool)
+        if 0.8 <= fits.mean() < 1:
+            return label, fits
+    return None
+
+
 def convert(name: str, raw: pd.Series, allow_decimal_comma: bool) -> Column:
     """`raw` holds stripped strings. Returns typed values with NaN/NaT for missing."""
     present = raw[~raw.isin(MISSING)]
@@ -137,18 +153,14 @@ def convert(name: str, raw: pd.Series, allow_decimal_comma: bool) -> Column:
             return column
 
     notes = []
-    for label, pattern_test in (
-        ("numbers", lambda v: _to_number(v, False) is not None),
-        ("dates", lambda v: any(p.match(v) for _, p in _DATE_FORMATS)),
-    ):
-        fits = present.map(pattern_test).astype(bool)
-        if 0.8 <= fits.mean() < 1:
-            bad = list(dict.fromkeys(present[~fits]))
-            notes.append(
-                f"Column '{name}' is mostly {label}, but {int((~fits).sum())} value(s) are not "
-                f"({_examples(bad)}), so it is kept as text."
-            )
-            break
+    mismatch = type_mismatch(present)
+    if mismatch:
+        label, fits = mismatch
+        bad = list(dict.fromkeys(present[~fits]))
+        notes.append(
+            f"Column '{name}' is mostly {label}, but {int((~fits).sum())} value(s) are not "
+            f"({_examples(bad)}), so it is kept as text."
+        )
 
     values = raw.where(~raw.isin(MISSING), None).astype("str")
     unique = present.nunique()

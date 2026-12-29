@@ -9,6 +9,7 @@ from app.api.auth import client_ip, enforce
 from app.data_processing.errors import ParseError
 from app.data_processing.preview import first_rows
 from app.models import Dataset
+from app.schemas.quality import QualityReport
 from app.schemas.datasets import (
     ColumnInfo,
     DatasetDetail,
@@ -19,9 +20,9 @@ from app.schemas.datasets import (
     SheetInfo,
 )
 from app.security.dependencies import CurrentUser, Db
-from app.security.rate_limit import upload_limiter
+from app.security.rate_limit import profile_limiter, upload_limiter
 from app.security.upload_limit import too_large_message
-from app.services import dataset_loader, datasets
+from app.services import dataset_loader, datasets, quality
 from app.services.auth import audit
 from app.storage.files import FileTooLarge
 
@@ -40,6 +41,7 @@ def summary(dataset: Dataset) -> DatasetSummary:
         sheet_count=len(dataset.sheets),
         row_count=sum(s.row_count for s in dataset.sheets),
         column_count=dataset.sheets[0].column_count,
+        quality_score=dataset.quality.score if dataset.quality else None,
     )
 
 
@@ -146,6 +148,31 @@ def get_preview(
         rows=first_rows(loaded.frame, limit),
         total_rows=len(loaded.frame),
     )
+
+
+@router.get("/{dataset_id}/quality", response_model=QualityReport)
+def get_quality(dataset_id: uuid.UUID, user: CurrentUser, db: Db) -> QualityReport:
+    report = quality.stored(owned(db, user.id, dataset_id))
+    if not report:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This dataset has not been checked yet.")
+    return report
+
+
+@router.post("/{dataset_id}/profile", response_model=QualityReport)
+def check_quality(
+    dataset_id: uuid.UUID, user: CurrentUser, request: Request, db: Db
+) -> QualityReport:
+    enforce(profile_limiter, str(user.id))
+    user_id = user.id
+    try:
+        report = quality.run(db, dataset_id, user_id)
+    except dataset_loader.DatasetNotFound:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Dataset not found")
+    except dataset_loader.DatasetUnreadable as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(error))
+    audit(db, "dataset_profile", client_ip(request), user_id)
+    db.commit()
+    return report
 
 
 @router.delete("/{dataset_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -13,6 +13,7 @@ class DatasetSummary(BaseModel):
     sheet_count: int
     row_count: int  # all sheets together
     column_count: int  # of the first sheet
+    quality_score: float | None  # None until the dataset has been checked
 
 
 class SheetInfo(BaseModel):

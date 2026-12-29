@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import JSON, BigInteger, ForeignKey, String, UniqueConstraint
+from sqlalchemy import JSON, BigInteger, Float, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, CreatedAt
@@ -23,6 +23,9 @@ class Dataset(CreatedAt, Base):
 
     sheets: Mapped[list["DatasetSheet"]] = relationship(
         cascade="all, delete-orphan", order_by="DatasetSheet.position", passive_deletes=True
+    )
+    quality: Mapped["DatasetQualityReport | None"] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True
     )
 
 
@@ -66,3 +69,16 @@ class DatasetColumn(Base):
     dtype: Mapped[str] = mapped_column(String(40))
     missing_count: Mapped[int]
     unique_count: Mapped[int]
+
+
+class DatasetQualityReport(CreatedAt, Base):
+    """The latest quality check of a dataset. Checking again replaces it."""
+
+    __tablename__ = "dataset_quality_reports"
+
+    dataset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("datasets.id", ondelete="CASCADE"), primary_key=True
+    )
+    score: Mapped[float] = mapped_column(Float)
+    engine_version: Mapped[int]
+    report: Mapped[dict] = mapped_column(JSON)

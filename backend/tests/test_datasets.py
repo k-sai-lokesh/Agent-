@@ -189,3 +189,33 @@ def test_loader_hands_out_copies(database: Engine) -> None:
         second = dataset_loader.load(db, dataset_id, user_id).frame
     assert second.loc[0, "region"] == "North"
     assert list(second.columns) == ["region", "units", "price"]
+
+
+def test_upload_checks_quality(database: Engine) -> None:
+    client = signed_in()
+    body = upload(client).json()
+    report = client.get(f"/api/datasets/{body['id']}/quality").json()
+    # 1 missing of 9 cells, 1 repeated row of 3.
+    assert report["score"] == body["quality_score"] == 59.2
+    assert client.get("/api/datasets").json()["items"][0]["quality_score"] == 59.2
+
+
+def test_quality_can_be_checked_again_and_is_private(database: Engine) -> None:
+    owner, other = signed_in(), signed_in("ravi@example.com")
+    dataset_id = upload(owner).json()["id"]
+    base = f"/api/datasets/{dataset_id}"
+    # A dataset uploaded before quality checks existed has no report.
+    with database.begin() as connection:
+        connection.execute(text("DELETE FROM dataset_quality_reports"))
+    assert owner.get(f"{base}/quality").status_code == 404
+    assert owner.get(base).json()["quality_score"] is None
+
+    assert owner.post(f"{base}/profile").status_code == 200
+    assert owner.post(f"{base}/profile").status_code == 200  # replaces, not duplicates
+    assert owner.get(f"{base}/quality").json()["score"] == 59.2
+    assert other.get(f"{base}/quality").status_code == 404
+    assert other.post(f"{base}/profile").status_code == 404
+
+    assert owner.delete(base).status_code == 204
+    with database.connect() as connection:
+        assert connection.scalar(text("SELECT count(*) FROM dataset_quality_reports")) == 0

@@ -10,6 +10,7 @@ export interface DatasetSummary {
   sheet_count: number;
   row_count: number;
   column_count: number;
+  quality_score: number | null;
 }
 
 export interface SheetInfo {
@@ -55,4 +56,55 @@ export interface Preview {
   columns: string[];
   rows: (string | number | boolean | null)[][];
   total_rows: number;
+}
+
+export interface Dimension {
+  key: "completeness" | "uniqueness" | "validity" | "consistency";
+  label: string;
+  score: number;
+  problems: number;
+  checked: number;
+}
+
+export interface Issue {
+  severity: "high" | "medium" | "low" | "info";
+  column: string | null;
+  message: string;
+}
+
+export interface ColumnQuality {
+  name: string;
+  kind: ColumnInfo["kind"];
+  score: number;
+  missing_count: number;
+  unique_count: number;
+  invalid_count: number;
+  inconsistent_count: number;
+  outliers: { count: number; low: number; high: number } | null;
+  stats: {
+    min: number | null;
+    max: number | null;
+    mean: number | null;
+    median: number | null;
+    std: number | null;
+  } | null;
+  first_date: string | null;
+  last_date: string | null;
+  top_values: { value: string; count: number }[];
+}
+
+export interface SheetQuality {
+  position: number;
+  name: string;
+  score: number;
+  row_count: number;
+  column_count: number;
+  dimensions: Dimension[];
+  issues: Issue[];
+  columns: ColumnQuality[];
+}
+
+export interface QualityReport {
+  score: number;
+  sheets: SheetQuality[];
 }

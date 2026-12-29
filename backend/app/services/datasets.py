@@ -11,7 +11,8 @@ from sqlalchemy.orm import Session, selectinload
 from app.core.config import get_settings
 from app.data_processing.errors import ParseError
 from app.data_processing.parse import ParsedSheet, clean_name, parse_file
-from app.models import Dataset, DatasetColumn, DatasetSheet
+from app.data_processing.quality import Table, profile
+from app.models import Dataset, DatasetColumn, DatasetQualityReport, DatasetSheet
 from app.storage import files
 
 logger = logging.getLogger("agentiq.datasets")
@@ -113,6 +114,12 @@ def create(
             header_mode=header_mode,
         )
         dataset.sheets = [_sheet_record(i, sheet) for i, sheet in enumerate(sheets)]
+        report = profile([Table(s.name, s.frame, s.kinds) for s in sheets])
+        dataset.quality = DatasetQualityReport(
+            score=report.score,
+            engine_version=report.engine_version,
+            report=report.model_dump(mode="json"),
+        )
         stored = files.stored_path(user_id, dataset.id, file_type)
         files.move_into_place(temporary, stored)
         db.add(dataset)
@@ -153,7 +160,11 @@ def search(
     items = db.scalars(
         select(Dataset)
         .where(*conditions)
-        .options(selectinload(Dataset.sheets))
+        .options(
+            selectinload(Dataset.sheets),
+            # The list only needs the number, not the whole report.
+            selectinload(Dataset.quality).load_only(DatasetQualityReport.score),
+        )
         .order_by(Dataset.created_at.desc(), Dataset.id)
         .offset((page - 1) * page_size)
         .limit(page_size)
