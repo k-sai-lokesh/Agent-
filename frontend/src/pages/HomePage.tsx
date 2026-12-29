@@ -1,40 +1,24 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router";
 import SystemStatus from "../components/SystemStatus";
-import ThemeToggle from "../components/ThemeToggle";
 import AgentList from "../components/visual/AgentList";
 import Panel from "../components/visual/Panel";
 import PulseGauge from "../components/visual/PulseGauge";
 import { agents } from "../data/agents";
-import { useCurrentUser, useLogout } from "../hooks/useAuth";
+import { useCurrentUser } from "../hooks/useAuth";
 import { errorMessage, listSessions } from "../services/api";
+import { listDatasets } from "../services/datasets";
 
 export default function HomePage() {
   const { data: user } = useCurrentUser();
-  const logout = useLogout();
   const sessions = useQuery({ queryKey: ["sessions"], queryFn: listSessions });
+  const filters = { search: "", fileType: "" as const, page: 1 };
+  const datasets = useQuery({
+    queryKey: ["datasets", "list", filters],
+    queryFn: () => listDatasets(filters),
+  });
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-4">
-      <header className="flex items-center justify-between gap-3">
-        <span className="text-xl font-semibold text-blue-700 dark:text-cyan-400">AgentIQ</span>
-        <div className="flex gap-2">
-          <ThemeToggle />
-          <button
-            type="button"
-            onClick={() => logout.mutate()}
-            disabled={logout.isPending}
-            className="rounded-md border border-slate-300 px-3 py-1 text-sm dark:border-indigo-400/30"
-          >
-            Sign out
-          </button>
-        </div>
-      </header>
-      {logout.isError && (
-        <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-400">
-          {errorMessage(logout.error)}
-        </p>
-      )}
-
       <main className="mt-4 grid gap-3 lg:grid-cols-[16rem_1fr_16rem]">
         <Panel title="Agents">
           <AgentList showStatus />
@@ -47,8 +31,32 @@ export default function HomePage() {
         >
           <h1 className="text-xl font-semibold">Welcome, {user?.full_name}</h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-            Signed in as {user?.email}. Dataset upload arrives in the next phase.
+            Signed in as {user?.email}. Analysis and agents arrive in later phases.
           </p>
+          <p className="mt-6 text-sm text-slate-500">Datasets</p>
+          <p className="text-3xl font-semibold">
+            {datasets.data ? datasets.data.total : datasets.isError ? "Unavailable" : "…"}
+          </p>
+          <Link
+            to="/datasets"
+            className="mt-3 inline-block rounded-md bg-blue-600 px-3 py-1.5 text-sm text-white"
+          >
+            {datasets.data?.total === 0 ? "Upload your first dataset" : "Open datasets"}
+          </Link>
+          {datasets.data && datasets.data.items.length > 0 && (
+            <>
+              <h2 className="mt-6 text-sm font-medium">Recent uploads</h2>
+              <ul className="mt-1 space-y-1 text-sm">
+                {datasets.data.items.slice(0, 5).map((dataset) => (
+                  <li key={dataset.id} className="truncate">
+                    <Link to={`/datasets/${dataset.id}`} className="underline">
+                      {dataset.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </div>
 
         <div className="grid content-start gap-3">
@@ -78,6 +86,5 @@ export default function HomePage() {
           </Panel>
         </div>
       </main>
-    </div>
   );
 }

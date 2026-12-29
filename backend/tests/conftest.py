@@ -14,9 +14,15 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 from sqlalchemy.engine import make_url
 
+from app.core.config import get_settings
 from app.database import session
 from app.main import app
-from app.security.rate_limit import ip_limiter, login_limiter, register_limiter
+from app.security.rate_limit import (
+    ip_limiter,
+    login_limiter,
+    register_limiter,
+    upload_limiter,
+)
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
@@ -51,12 +57,16 @@ def test_engine() -> Iterator[Engine]:
 
 
 @pytest.fixture
-def database(test_engine: Engine, monkeypatch: pytest.MonkeyPatch) -> Engine:
+def database(
+    test_engine: Engine, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> Engine:
     """An empty, migrated database that the application is connected to."""
     with test_engine.begin() as connection:
         connection.execute(text("TRUNCATE users, user_sessions, audit_logs CASCADE"))
     monkeypatch.setattr(session, "get_engine", lambda: test_engine)
-    for limiter in (login_limiter, ip_limiter, register_limiter):
+    # Uploads go to a throwaway folder, never the real storage.
+    monkeypatch.setattr(get_settings(), "storage_path", tmp_path / "storage")
+    for limiter in (login_limiter, ip_limiter, register_limiter, upload_limiter):
         limiter.reset()
     return test_engine
 

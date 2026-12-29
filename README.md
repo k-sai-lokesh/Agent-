@@ -3,8 +3,8 @@
 **Multi-Agent Autonomous Data Analysis and Decision Engine**
 *Think Beyond Data. Decide with Intelligence.*
 
-Status: **Phases 1 and 2** (foundation, accounts and sign-in) are in place. Datasets, agents and
-analytics are not built yet.
+Status: **Phases 1 to 3** are in place: foundation, accounts, and CSV/Excel dataset upload with
+column detection, preview and delete. Data quality scoring, analytics and agents are not built yet.
 See [docs/plan.md](docs/plan.md).
 
 ## Run on Windows
@@ -52,6 +52,18 @@ npm run dev
 
 Open http://localhost:5173.
 
+**Updating an existing copy?** After `git pull`, run `pip install -r requirements-dev.txt` and
+`alembic upgrade head` in `backend`, and `npm ci` in `frontend`.
+
+## Datasets
+
+Sign in, open **Datasets**, and upload a `.csv`, `.tsv`, `.xlsx` or `.xls` file. Files in
+[datasets/sample](datasets/sample) (invented data) are there to try.
+
+Limits: 20 MB per file, 200,000 rows, 500 columns, 3 million cells, 20 worksheets, 50 datasets per
+user. The size and dataset limits can be changed in `.env`. Uploaded files are kept in the
+`storage` folder, which Git ignores.
+
 ## Optional: run with Docker
 
 Only if Docker Desktop is installed: `docker compose up --build`, then open
@@ -84,4 +96,10 @@ Interactive documentation is at http://localhost:8000/docs.
 | `GET /api/auth/me` | Current user | Yes |
 | `GET /api/auth/sessions` | Your active sessions | Yes |
 | `DELETE /api/auth/sessions/{id}` | End one of your sessions | Yes |
+| `POST /api/datasets/upload` | Upload a file (form fields `file`, `header`) | Yes |
+| `GET /api/datasets` | Your datasets (`search`, `file_type`, `page`, `page_size`) | Yes |
+| `GET /api/datasets/{id}` | One dataset and its worksheets | Yes |
+| `GET /api/datasets/{id}/schema` | Column types, missing and distinct counts (`sheet`) | Yes |
+| `GET /api/datasets/{id}/preview` | First rows (`sheet`, `limit`) | Yes |
+| `DELETE /api/datasets/{id}` | Delete a dataset and its file | Yes |
 | `GET /health`, `GET /ready` | Process and database status | No |

@@ -6,7 +6,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY app ./app
 COPY migrations ./migrations
 COPY alembic.ini .
-RUN useradd --create-home agentiq
+RUN useradd --create-home agentiq \
+  && mkdir -p /data/storage && chown agentiq /data/storage
+ENV STORAGE_PATH=/data/storage
 USER agentiq
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=10s \

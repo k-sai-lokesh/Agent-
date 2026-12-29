@@ -5,8 +5,10 @@ import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import * as api from "./services/api";
+import * as datasets from "./services/datasets";
 
 vi.mock("./services/api");
+vi.mock("./services/datasets");
 
 const asha = {
   id: "1",
@@ -35,6 +37,12 @@ beforeEach(() => {
   vi.mocked(api.getHealth).mockResolvedValue({ status: "ok", service: "AgentIQ", version: "0.2.0" });
   vi.mocked(api.getReadiness).mockResolvedValue({ status: "ready", database: "up" });
   vi.mocked(api.errorMessage).mockReturnValue("Wrong email or password");
+  vi.mocked(datasets.listDatasets).mockResolvedValue({
+    items: [],
+    total: 0,
+    page: 1,
+    page_size: 10,
+  });
   vi.mocked(api.listSessions).mockResolvedValue([
     { id: "s1", created_at: asha.created_at, expires_at: asha.created_at, current: true },
   ]);

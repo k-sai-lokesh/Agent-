@@ -8,8 +8,8 @@ Each phase adds its own screen as it goes, so there is always something to show.
 |---|---|---|
 | 1 | Foundation: FastAPI, React, PostgreSQL, Docker files, tests | Done (containers not yet run) |
 | 2 | Users, login, database migrations, data isolation | Done |
-| 3 | CSV and Excel upload, safe storage, DatasetLoader | Next |
-| 4 | Profiling and data quality score | |
+| 3 | CSV and Excel upload, safe storage, DatasetLoader | Done |
+| 4 | Profiling and data quality score | Next |
 | 5 | Allowlisted analytics tools | |
 | 6 | LangGraph state, supervisor, routing, execution trace | |
 | 7 | Descriptive and diagnostic agents, analytics workspace | |
@@ -30,6 +30,8 @@ Each phase adds its own screen as it goes, so there is always something to show.
 - **Live agent updates:** Server-Sent Events. Updates only flow from server to browser,
   so WebSockets are not needed.
 - **Demo data:** sales/retail, customer churn and finance, plus any CSV or Excel file.
+- **Put off from Phase 3:** dataset versions, comparing datasets and joining them. They matter
+  once analysis exists.
 - **Added later, when first used:** Redis, MLflow, shadcn/ui, charts. Nothing is installed early.
 
 ## If time runs short

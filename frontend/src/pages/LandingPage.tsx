@@ -34,8 +34,8 @@ export default function LandingPage() {
           Think Beyond Data. Decide with Intelligence.
         </h1>
         <p className="mx-auto mt-3 max-w-2xl text-center text-slate-600 dark:text-slate-300">
-          A multi-agent data analysis engine, now being built. Accounts work today; uploads and
-          analysis come next.
+          A multi-agent data analysis engine, now being built. Accounts and dataset upload work
+          today; analysis comes next.
         </p>
 
         <div className="mt-8 grid gap-3 lg:grid-cols-[14rem_1fr_14rem]">

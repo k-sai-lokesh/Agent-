@@ -11,9 +11,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import auth, health
+from app.api import auth, datasets, health
 from app.core.config import get_settings
 from app.core.logging import configure_logging
+from app.security.upload_limit import UploadLimit
 
 logger = logging.getLogger("agentiq.api")
 
@@ -22,6 +23,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging(settings.log_level)
     app = FastAPI(title=settings.app_name, version=settings.app_version)
+    app.add_middleware(UploadLimit)  # added first, so it sits closest to the routes
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_: Request, error: RequestValidationError) -> JSONResponse:
@@ -77,6 +79,7 @@ def create_app() -> FastAPI:
     )
     app.include_router(health.router)
     app.include_router(auth.router)
+    app.include_router(datasets.router)
     return app
 
 

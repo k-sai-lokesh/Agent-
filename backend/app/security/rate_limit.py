@@ -51,3 +51,4 @@ login_limiter = RateLimiter(limit=5, window_seconds=300)
 # Caps attempts from one address across many different emails.
 ip_limiter = RateLimiter(limit=30, window_seconds=300)
 register_limiter = RateLimiter(limit=10, window_seconds=3600)
+upload_limiter = RateLimiter(limit=30, window_seconds=600)

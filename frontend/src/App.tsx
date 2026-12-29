@@ -1,9 +1,14 @@
+import { lazy } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import AuthGate from "./components/AuthGate";
 import MeshBackground from "./components/visual/MeshBackground";
+import AppLayout from "./layouts/AppLayout";
 import AuthPage from "./pages/AuthPage";
 import HomePage from "./pages/HomePage";
 import LandingPage from "./pages/LandingPage";
+
+// Loaded only when first opened, which keeps the first page small.
+const DatasetsPage = lazy(() => import("./pages/DatasetsPage"));
 
 export default function App() {
   return (
@@ -14,7 +19,10 @@ export default function App() {
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route element={<AuthGate signedIn />}>
-            <Route path="/dashboard" element={<HomePage />} />
+            <Route element={<AppLayout />}>
+              <Route path="/dashboard" element={<HomePage />} />
+              <Route path="/datasets/:datasetId?" element={<DatasetsPage />} />
+            </Route>
           </Route>
           <Route element={<AuthGate signedIn={false} />}>
             {/* Keys give each page its own form state. */}

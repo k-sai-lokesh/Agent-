@@ -2,6 +2,15 @@
 
 from app.models.audit_log import AuditLog
 from app.models.base import Base
+from app.models.dataset import Dataset, DatasetColumn, DatasetSheet
 from app.models.user import User, UserSession
 
-__all__ = ["AuditLog", "Base", "User", "UserSession"]
+__all__ = [
+    "AuditLog",
+    "Base",
+    "Dataset",
+    "DatasetColumn",
+    "DatasetSheet",
+    "User",
+    "UserSession",
+]
