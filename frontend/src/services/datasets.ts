@@ -16,6 +16,7 @@ export interface ListFilters {
   search: string;
   fileType: FileType | "";
   page: number;
+  pageSize?: number;
 }
 
 export async function listDatasets(filters: ListFilters): Promise<DatasetPage> {
@@ -23,6 +24,7 @@ export async function listDatasets(filters: ListFilters): Promise<DatasetPage> {
     search: filters.search,
     file_type: filters.fileType || undefined,
     page: filters.page,
+    page_size: filters.pageSize,
   };
   return (await api.get<DatasetPage>("/api/datasets", { params })).data;
 }

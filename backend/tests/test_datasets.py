@@ -219,3 +219,23 @@ def test_quality_can_be_checked_again_and_is_private(database: Engine) -> None:
     assert owner.delete(base).status_code == 204
     with database.connect() as connection:
         assert connection.scalar(text("SELECT count(*) FROM dataset_quality_reports")) == 0
+
+
+def test_run_an_analysis_on_your_own_dataset_only(database: Engine) -> None:
+    owner, other = signed_in(), signed_in("ravi@example.com")
+    dataset_id = upload(owner).json()["id"]
+    body = {
+        "dataset_id": dataset_id,
+        "tool": "group_by",
+        "params": {"group_by": "region", "measure": "units"},
+    }
+    result = owner.post("/api/analytics/run", json=body)
+    assert result.status_code == 200
+    assert result.json()["table"]["rows"][0][:2] == ["North", 6]
+    assert other.post("/api/analytics/run", json=body).status_code == 404
+    assert len(owner.get("/api/analytics/tools").json()) == 8
+
+    bad = body | {"params": {"group_by": "missing"}, "tool": "distribution"}
+    assert owner.post("/api/analytics/run", json=bad).status_code == 422
+    assert TestClient(app).post("/api/analytics/run", json=body).status_code == 401
+    assert TestClient(app).get("/api/analytics/tools").status_code == 401

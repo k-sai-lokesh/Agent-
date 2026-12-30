@@ -18,6 +18,7 @@ from app.core.config import get_settings
 from app.database import session
 from app.main import app
 from app.security.rate_limit import (
+    analytics_limiter,
     ip_limiter,
     login_limiter,
     profile_limiter,
@@ -73,6 +74,7 @@ def database(
         register_limiter,
         upload_limiter,
         profile_limiter,
+        analytics_limiter,
     ):
         limiter.reset()
     return test_engine

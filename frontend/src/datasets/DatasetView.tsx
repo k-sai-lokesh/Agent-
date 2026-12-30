@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Link } from "react-router";
 import Panel from "../components/visual/Panel";
 import { errorMessage } from "../services/api";
 import {
@@ -67,13 +68,18 @@ export default function DatasetView({ id, onDeleted }: { id: string; onDeleted: 
       <Panel title="Dataset">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <h2 className="min-w-0 text-lg font-semibold break-all">{data.name}</h2>
-          <button
-            type="button"
-            onClick={() => setConfirming(true)}
-            className="rounded-md border border-red-400/60 px-3 py-1 text-sm text-red-600 dark:text-red-400"
-          >
-            Delete
-          </button>
+          <div className="flex gap-2">
+            <Link to={`/analyze/${id}`} className="rounded-md bg-blue-600 px-3 py-1 text-sm text-white">
+              Analyze
+            </Link>
+            <button
+              type="button"
+              onClick={() => setConfirming(true)}
+              className="rounded-md border border-red-400/60 px-3 py-1 text-sm text-red-600 dark:text-red-400"
+            >
+              Delete
+            </button>
+          </div>
         </div>
         {confirming && (
           <div

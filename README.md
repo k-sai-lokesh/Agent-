@@ -3,8 +3,9 @@
 **Multi-Agent Autonomous Data Analysis and Decision Engine**
 *Think Beyond Data. Decide with Intelligence.*
 
-Status: **Phases 1 to 4** are in place: foundation, accounts, CSV/Excel dataset upload, and data
-quality checks with a score. Analytics and agents are not built yet.
+Status: **Phases 1 to 5** are in place: foundation, accounts, CSV/Excel dataset upload, data
+quality checks with a score, and eight analysis tools with charts. Agents, prediction and
+natural-language questions are not built yet.
 See [docs/plan.md](docs/plan.md).
 
 ## Run on Windows
@@ -65,6 +66,20 @@ Limits: 20 MB per file, 200,000 rows, 500 columns, 3 million cells, 20 worksheet
 user. The size and dataset limits can be changed in `.env`. Uploaded files are kept in the
 `storage` folder, which Git ignores.
 
+## Analysis
+
+Open **Analyze**, pick a dataset and a tool, check the choices and press **Run analysis**.
+
+| What happened? | Why did it happen? |
+|---|---|
+| Summary statistics | Compare two periods |
+| Distribution | Correlation |
+| Group and rank | Unusual values |
+| Trend over time | Test group differences |
+
+Every number is calculated from your file by ordinary code. No language model is involved yet.
+[How each tool works](docs/phase-5-explained.md).
+
 ## Optional: run with Docker
 
 Only if Docker Desktop is installed: `docker compose up --build`, then open
@@ -105,4 +120,6 @@ Interactive documentation is at http://localhost:8000/docs.
 | `GET /api/datasets/{id}/quality` | The saved quality report | Yes |
 | `POST /api/datasets/{id}/profile` | Check quality again and save it | Yes |
 | `DELETE /api/datasets/{id}` | Delete a dataset and its file | Yes |
+| `GET /api/analytics/tools` | The allowed analysis tools and their inputs | Yes |
+| `POST /api/analytics/run` | Run one tool on one of your datasets | Yes |
 | `GET /health`, `GET /ready` | Process and database status | No |

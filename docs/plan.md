@@ -10,8 +10,8 @@ Each phase adds its own screen as it goes, so there is always something to show.
 | 2 | Users, login, database migrations, data isolation | Done |
 | 3 | CSV and Excel upload, safe storage, DatasetLoader | Done |
 | 4 | Profiling and data quality score | Done |
-| 5 | Allowlisted analytics tools | Next |
-| 6 | LangGraph state, supervisor, routing, execution trace | |
+| 5 | Allowlisted analytics tools, Analyze page with charts | Done |
+| 6 | LangGraph state, supervisor, routing, execution trace | Next |
 | 7 | Descriptive and diagnostic agents, analytics workspace | |
 | 8 | Predictive and prescriptive agents, what-if | |
 | 9 | Gemini planning, document search (RAG) | |
@@ -32,7 +32,9 @@ Each phase adds its own screen as it goes, so there is always something to show.
 - **Demo data:** sales/retail, customer churn and finance, plus any CSV or Excel file.
 - **Put off from Phase 3:** dataset versions, comparing datasets and joining them. They matter
   once analysis exists.
-- **Added later, when first used:** Redis, MLflow, shadcn/ui, charts. Nothing is installed early.
+- **Added later, when first used:** Redis, MLflow, shadcn/ui. Nothing is installed early. Recharts was added in Phase 5.
+- **One analytics endpoint:** `/api/analytics/run` takes a tool name, in place of separate
+  descriptive and diagnostic endpoints. The agents will call the same registry.
 
 ## If time runs short
 

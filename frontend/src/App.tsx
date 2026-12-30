@@ -9,6 +9,7 @@ import LandingPage from "./pages/LandingPage";
 
 // Loaded only when first opened, which keeps the first page small.
 const DatasetsPage = lazy(() => import("./pages/DatasetsPage"));
+const AnalyzePage = lazy(() => import("./pages/AnalyzePage"));
 
 export default function App() {
   return (
@@ -22,6 +23,7 @@ export default function App() {
             <Route element={<AppLayout />}>
               <Route path="/dashboard" element={<HomePage />} />
               <Route path="/datasets/:datasetId?" element={<DatasetsPage />} />
+              <Route path="/analyze/:datasetId?" element={<AnalyzePage />} />
             </Route>
           </Route>
           <Route element={<AuthGate signedIn={false} />}>

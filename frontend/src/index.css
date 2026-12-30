@@ -3,6 +3,16 @@
 /* Theme is chosen by a class, so the user can switch it. Dark is the default. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Chart colours, chosen separately for each theme. Red marks values below zero. */
+:root {
+  --chart-main: #257de0;
+  --chart-negative: #d64545;
+}
+.dark {
+  --chart-main: #338ced;
+  --chart-negative: #e66767;
+}
+
 body {
   @apply bg-slate-50 text-slate-900 antialiased dark:bg-[#060b26] dark:text-slate-100;
 }
