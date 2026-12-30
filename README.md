@@ -57,6 +57,15 @@ Open http://localhost:5173.
 **Updating an existing copy?** After `git pull`, run `pip install -r requirements-dev.txt` and
 `alembic upgrade head` in `backend`, and `npm ci` in `frontend`.
 
+## If Sign in says "Cannot reach the AgentIQ server"
+
+The website is running but the backend is not. The landing page still works because it does
+not call the backend.
+
+1. Keep **two** terminals open: one for the backend (port 8000), one for the frontend (5173).
+2. Start the backend and read its terminal for errors.
+3. Open http://localhost:8000/ready. It should show `"database":"up"`.
+
 ## Datasets
 
 Sign in, open **Datasets**, and upload a `.csv`, `.tsv`, `.xlsx` or `.xls` file. Files in

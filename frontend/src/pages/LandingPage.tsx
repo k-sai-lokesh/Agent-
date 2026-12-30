@@ -81,7 +81,7 @@ export default function LandingPage() {
           ))}
         </ul>
 
-        <h2 className="mt-12 text-xl font-semibold">Ten agents, one supervisor</h2>
+        <h2 className="mt-12 text-xl font-semibold">Ten agents, including one supervisor</h2>
         <ul className="mt-3 grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
           {agents.map((agent) => (
             <li key={agent.name}>

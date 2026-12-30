@@ -46,11 +46,44 @@ export async function listSessions(): Promise<Session[]> {
   return (await api.get<Session[]>("/api/auth/sessions")).data;
 }
 
+const UNREACHABLE = "Cannot reach the AgentIQ server.";
+
+/**
+ * The API always explains its errors in `detail`. A gateway status, or a 500
+ * without one, comes from the proxy in front of it: the API did not answer.
+ */
+function serverDidNotAnswer(status: number | undefined): boolean {
+  return status === undefined || [500, 502, 503, 504].includes(status);
+}
+
 export function errorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
     const detail: unknown = error.response?.data?.detail;
     if (typeof detail === "string") return detail;
-    if (!error.response) return "Cannot reach the server.";
+    if (serverDidNotAnswer(error.response?.status)) return UNREACHABLE;
   }
   return "Something went wrong. Please try again.";
+}
+
+/** What failed, for the developer. Never includes request bodies, so no passwords. */
+export function errorDetails(error: unknown): string {
+  if (!axios.isAxiosError(error)) return String(error);
+  const { config, response, message, code } = error;
+  const lines = [
+    `Request: ${config?.method?.toUpperCase() ?? "?"} ${config?.url ?? "?"}`,
+    `Status: ${response ? `${response.status} ${response.statusText}`.trim() : "no response"}`,
+    `Error: ${[code, message].filter(Boolean).join(" - ")}`,
+  ];
+  const detail: unknown = response?.data?.detail;
+  if (typeof detail === "string") lines.push(`Server says: ${detail}`);
+  else if (serverDidNotAnswer(response?.status)) {
+    lines.push(
+      "",
+      "The backend is probably not running. In a second terminal:",
+      "  cd backend",
+      "  .\\.venv\\Scripts\\python.exe -m uvicorn app.main:app --reload --port 8000",
+      "Then read that terminal for errors.",
+    );
+  }
+  return lines.join("\n");
 }

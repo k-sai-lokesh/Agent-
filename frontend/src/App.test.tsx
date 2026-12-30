@@ -66,6 +66,20 @@ describe("authentication", () => {
     expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
   });
 
+  it.each(["/login", "/register"])("offers a way out when %s cannot load", async (path) => {
+    vi.mocked(api.getCurrentUser).mockRejectedValue(new Error("502"));
+    vi.mocked(api.errorMessage).mockReturnValue("Cannot reach the AgentIQ server.");
+    vi.mocked(api.errorDetails).mockReturnValue("Request: GET /api/auth/me");
+    const user = renderAt(path);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Cannot reach the AgentIQ server.");
+    expect(screen.getByText("Request: GET /api/auth/me")).toBeInTheDocument();
+
+    vi.mocked(api.getCurrentUser).mockResolvedValue(null);
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByLabelText("Password")).toBeInTheDocument();
+  });
+
   it("signs in and shows the home page, then signs out", async () => {
     vi.mocked(api.getCurrentUser).mockResolvedValue(null);
     vi.mocked(api.login).mockResolvedValue(asha);

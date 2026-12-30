@@ -67,7 +67,9 @@ export default function AuthPage({ mode }: { mode: "login" | "register" }) {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-6">
-      <p className="text-2xl font-semibold text-blue-700 dark:text-cyan-400">AgentIQ</p>
+      <Link to="/" className="text-2xl font-semibold text-blue-700 dark:text-cyan-400">
+        AgentIQ
+      </Link>
       <h1 className="mt-1 text-lg">{isRegister ? "Create your account" : "Sign in"}</h1>
 
       <form onSubmit={submit} noValidate className="mt-6 space-y-4">
