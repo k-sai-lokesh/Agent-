@@ -69,6 +69,9 @@ export default function DatasetView({ id, onDeleted }: { id: string; onDeleted: 
         <div className="flex flex-wrap items-start justify-between gap-3">
           <h2 className="min-w-0 text-lg font-semibold break-all">{data.name}</h2>
           <div className="flex gap-2">
+            <Link to={`/ask/${id}`} className="rounded-md bg-blue-600 px-3 py-1 text-sm text-white">
+              Ask
+            </Link>
             <Link to={`/analyze/${id}`} className="rounded-md bg-blue-600 px-3 py-1 text-sm text-white">
               Analyze
             </Link>
@@ -87,7 +90,7 @@ export default function DatasetView({ id, onDeleted }: { id: string; onDeleted: 
             aria-label="Confirm deletion"
             className="mt-3 rounded-md border border-red-400/60 p-3 text-sm"
           >
-            <p>Delete “{data.name}” and its file? This cannot be undone.</p>
+            <p>Delete “{data.name}”, its file and its question history? This cannot be undone.</p>
             <div className="mt-2 flex gap-2">
               <button
                 type="button"

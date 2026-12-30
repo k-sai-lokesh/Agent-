@@ -4,11 +4,13 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import * as agentService from "./services/agents";
 import * as api from "./services/api";
 import * as datasets from "./services/datasets";
 
 vi.mock("./services/api");
 vi.mock("./services/datasets");
+vi.mock("./services/agents");
 
 const asha = {
   id: "1",
@@ -37,6 +39,15 @@ beforeEach(() => {
   vi.mocked(api.getHealth).mockResolvedValue({ status: "ok", service: "AgentIQ", version: "0.2.0" });
   vi.mocked(api.getReadiness).mockResolvedValue({ status: "ready", database: "up" });
   vi.mocked(api.errorMessage).mockReturnValue("Wrong email or password");
+  vi.mocked(agentService.listAgents).mockResolvedValue(
+    ["Supervisor", "Predictive analyst"].map((title, index) => ({
+      name: title,
+      title,
+      description: "",
+      available: index === 0,
+      phase: index === 0 ? 6 : 8,
+    })),
+  );
   vi.mocked(datasets.listDatasets).mockResolvedValue({
     items: [],
     total: 0,
@@ -113,7 +124,7 @@ describe("landing page and dashboard", () => {
     vi.mocked(api.getCurrentUser).mockResolvedValue(asha);
     renderAt("/dashboard");
     expect(await screen.findByText(/this device/)).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "0 of 10 agents ready" })).toBeInTheDocument();
+    expect(await screen.findByRole("img", { name: "1 of 2 agents ready" })).toBeInTheDocument();
   });
 
   it("switches theme and remembers it", async () => {

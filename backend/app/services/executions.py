@@ -1,0 +1,90 @@
+"""Run a question through the agent graph, save it and read it back."""
+
+import time
+import uuid
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.agents.base import Context
+from app.models import AgentExecution, AnalysisRequest
+from app.schemas.agents import (
+    Execution,
+    ExecutionRequest,
+    ExecutionSummary,
+    Step,
+    TaskResult,
+)
+from app.workflows import graph
+
+
+def execute(db: Session, user_id: uuid.UUID, request: ExecutionRequest) -> AnalysisRequest:
+    """The caller commits. Ownership is checked by the graph's first agent."""
+    started = time.perf_counter()
+    state = graph.run(Context(db, user_id), request.dataset_id, request.sheet, request.question)
+    record = AnalysisRequest(
+        id=uuid.UUID(state["execution_id"]),
+        user_id=user_id,
+        dataset_id=request.dataset_id,
+        sheet=request.sheet,
+        question=request.question,
+        mode=state["execution_mode"],
+        status=state["workflow_status"],
+        duration_ms=round((time.perf_counter() - started) * 1000, 1),
+        outcome={
+            "answer": state["answer"],
+            "plan": state["analytical_plan"],
+            "results": [
+                TaskResult.model_validate(r).model_dump(mode="json") for r in state["results"]
+            ],
+            "warnings": state["warnings"],
+            "suggestions": state["suggestions"],
+        },
+    )
+    record.steps = [
+        AgentExecution(position=i, **Step.model_validate(s).model_dump())
+        for i, s in enumerate(state["execution_trace"])
+    ]
+    db.add(record)
+    db.flush()
+    db.refresh(record, ["created_at"])
+    return record
+
+
+def summary(record: AnalysisRequest) -> ExecutionSummary:
+    return ExecutionSummary.model_validate(record, from_attributes=True)
+
+
+def detail(record: AnalysisRequest) -> Execution:
+    return Execution(
+        **summary(record).model_dump(),
+        mode=record.mode,
+        steps=[Step.model_validate(s, from_attributes=True) for s in record.steps],
+        **record.outcome,
+    )
+
+
+def find(db: Session, user_id: uuid.UUID, execution_id: uuid.UUID) -> AnalysisRequest | None:
+    return db.scalar(
+        select(AnalysisRequest).where(
+            AnalysisRequest.id == execution_id, AnalysisRequest.user_id == user_id
+        )
+    )
+
+
+def history(
+    db: Session, user_id: uuid.UUID, dataset_id: uuid.UUID | None, page: int, page_size: int
+) -> tuple[list[AnalysisRequest], int]:
+    """Newest first. Only ever this user's own questions."""
+    where = [AnalysisRequest.user_id == user_id]
+    if dataset_id:
+        where.append(AnalysisRequest.dataset_id == dataset_id)
+    total = db.scalar(select(func.count()).select_from(AnalysisRequest).where(*where)) or 0
+    items = db.scalars(
+        select(AnalysisRequest)
+        .where(*where)
+        .order_by(AnalysisRequest.created_at.desc(), AnalysisRequest.id)
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
+    return list(items), total

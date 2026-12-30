@@ -1,0 +1,142 @@
+"""The rule-based reading of questions."""
+
+import pytest
+
+from app.agents.planner import Column, plan, suggestions
+
+SALES = [
+    Column("date", "date", 700),
+    Column("region", "categorical", 4),
+    Column("category", "categorical", 3),
+    Column("product", "categorical", 6),
+    Column("units", "numeric", 20),
+    Column("unit_price", "numeric", 900),
+    Column("discount_pct", "numeric", 4),
+    Column("revenue", "numeric", 1900),
+]
+CHURN = [
+    Column("customer_id", "text", 1200),
+    Column("tenure_months", "numeric", 72),
+    Column("plan", "categorical", 3),
+    Column("monthly_charge", "numeric", 300),
+    Column("support_tickets", "numeric", 8),
+    Column("churned", "boolean", 2),
+]
+
+
+def tools(question: str, columns=SALES) -> list[str]:
+    return [t.tool for t in plan(question, columns, 1200).tasks]
+
+
+def params(question: str, tool: str, columns=SALES) -> dict:
+    return next(t.params for t in plan(question, columns, 1200).tasks if t.tool == tool)
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("Give me the complete dataset overview.", ["summary", "distribution", "trend"]),
+        ("What are the top five products?", ["group_by"]),
+        ("Which category generates the most revenue?", ["group_by"]),
+        ("Why did revenue decrease?", ["compare_periods", "trend"]),
+        ("Compare the last two quarters.", ["compare_periods"]),
+        ("Find unusual transactions.", ["anomalies"]),
+        ("Show the monthly revenue trend", ["trend"]),
+        ("Which month had the highest revenue?", ["trend"]),
+        ("What is the total revenue?", ["summary"]),
+        ("Compare revenue between regions", ["group_by", "compare_groups"]),
+        ("What affects revenue?", ["correlation"]),
+        ("distribution of units", ["distribution"]),
+        ("How many orders per category?", ["group_by"]),
+    ],
+)
+def test_reads_a_question(question: str, expected: list[str]) -> None:
+    assert tools(question) == expected
+
+
+def test_takes_the_columns_and_sizes_from_the_question() -> None:
+    assert params("Show me the worst 3 products by units", "group_by") == {
+        "group_by": "product", "aggregate": "sum", "measure": "units", "order": "lowest",
+        "limit": 3,
+    }
+    assert params("Top five products", "group_by")["limit"] == 5
+    assert params("average units per region", "group_by")["aggregate"] == "mean"
+    assert params("revenue by discount", "group_by")["group_by"] == "discount_pct"
+    assert params("Average monthly charge by plan", "group_by", CHURN) == {
+        "group_by": "plan", "aggregate": "mean", "measure": "monthly_charge", "order": "highest",
+        "limit": 10,
+    }
+    assert params("How did sales change last month?", "compare_periods")["period"] == "month"
+
+
+def test_states_every_choice_the_question_did_not_make() -> None:
+    result = plan("How did sales change?", SALES, 1200)
+    assert result.assumptions == [
+        "I read 'sales' as the column 'revenue'.",
+        "You did not say which periods, so I compared quarters.",
+        "You did not name a grouping column, so I used 'category'.",
+    ]
+
+
+def test_does_not_swap_in_another_measure_for_one_that_is_missing() -> None:
+    result = plan("Why did profit fall?", SALES, 1200)
+    assert result.tasks == []
+    assert result.notes == ["This dataset has no column for 'profit'."]
+
+
+@pytest.mark.parametrize("question", ["Which factors influence customer churn?",
+                                      "Why are customers churning?"])
+def test_tests_each_number_column_against_the_outcome_asked_about(question: str) -> None:
+    result = plan(question, CHURN, 1200)
+    assert [(t.params["group_by"], t.params["measure"]) for t in result.tasks] == [
+        ("churned", "tenure_months"),
+        ("churned", "monthly_charge"),
+        ("churned", "support_tickets"),
+    ]
+    assert result.notes == ["Only number columns were tested as factors, not category columns."]
+
+
+@pytest.mark.parametrize(
+    ("question", "agent"),
+    [
+        ("Predict next month's sales.", "predictive"),
+        ("Who is likely to churn?", "predictive"),
+        ("Recommend ways to improve profitability.", "prescriptive"),
+    ],
+)
+def test_says_what_is_not_built_instead_of_faking_it(question: str, agent: str) -> None:
+    result = plan(question, SALES, 1200)
+    assert result.tasks == []
+    assert [u.agent for u in result.unavailable] == [agent]
+
+
+def test_does_the_part_it_can_of_a_mixed_question() -> None:
+    result = plan("Give me an overview, predict revenue and recommend improvements", SALES, 1200)
+    assert [t.tool for t in result.tasks] == ["summary", "distribution", "trend"]
+    assert [u.agent for u in result.unavailable] == ["predictive", "prescriptive"]
+
+
+@pytest.mark.parametrize("question", ["hello there", "What is the weather today?", "asdf qwerty"])
+def test_does_not_guess(question: str) -> None:
+    assert tools(question) == []
+
+
+def test_needs_dates_to_compare_periods() -> None:
+    result = plan("Compare the last two quarters", CHURN, 1200)
+    assert result.tasks == []
+    assert "This dataset has no date column, so periods cannot be compared." in result.notes
+
+
+@pytest.mark.parametrize("columns", [SALES, CHURN, [Column("name", "text", 1200)]])
+def test_every_suggested_question_can_be_answered(columns: list[Column]) -> None:
+    for question in suggestions(columns, 1200):
+        if columns[0].name == "name":
+            continue  # nothing to analyse in a single column of names
+        assert tools(question, columns), question
+
+
+def test_does_not_plan_steps_that_cannot_work() -> None:
+    assert tools("Is there a significant difference in tenure by customer id?", CHURN) == [
+        "group_by"
+    ]
+    assert params("distribution of units by date", "distribution") == {"column": "units"}

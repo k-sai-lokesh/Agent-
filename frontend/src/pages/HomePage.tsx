@@ -4,14 +4,17 @@ import SystemStatus from "../components/SystemStatus";
 import AgentList from "../components/visual/AgentList";
 import Panel from "../components/visual/Panel";
 import PulseGauge from "../components/visual/PulseGauge";
-import { agents } from "../data/agents";
 import { useCurrentUser } from "../hooks/useAuth";
+import { listAgents } from "../services/agents";
 import { errorMessage, listSessions } from "../services/api";
 import { listDatasets } from "../services/datasets";
 
 export default function HomePage() {
   const { data: user } = useCurrentUser();
   const sessions = useQuery({ queryKey: ["sessions"], queryFn: listSessions });
+  const agents = useQuery({ queryKey: ["agents"], queryFn: listAgents });
+  const ready = agents.data?.filter((a) => a.available).length ?? 0;
+  const total = agents.data?.length ?? 0;
   const filters = { search: "", fileType: "" as const, page: 1 };
   const datasets = useQuery({
     queryKey: ["datasets", "list", filters],
@@ -21,7 +24,13 @@ export default function HomePage() {
   return (
       <main className="mt-4 grid gap-3 lg:grid-cols-[16rem_1fr_16rem]">
         <Panel title="Agents">
-          <AgentList showStatus />
+          {agents.isError && <p className="text-sm">{errorMessage(agents.error)}</p>}
+          <AgentList
+            agents={(agents.data ?? []).map((a) => ({
+              name: a.title,
+              status: a.available ? "Ready" : `Phase ${a.phase}`,
+            }))}
+          />
         </Panel>
 
         {/* Softer behind the dashboard, so the text stays easy to read. */}
@@ -31,7 +40,8 @@ export default function HomePage() {
         >
           <h1 className="text-xl font-semibold">Welcome, {user?.full_name}</h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-            Signed in as {user?.email}. Analysis and agents arrive in later phases.
+            Signed in as {user?.email}. Prediction, recommendations and reports arrive in later
+            phases.
           </p>
           <p className="mt-6 text-sm text-slate-500">Datasets</p>
           <p className="text-3xl font-semibold">
@@ -43,6 +53,11 @@ export default function HomePage() {
           >
             {datasets.data?.total === 0 ? "Upload your first dataset" : "Open datasets"}
           </Link>
+          {datasets.data && datasets.data.total > 0 && (
+            <Link to="/ask" className="ml-3 text-sm underline">
+              Ask a question
+            </Link>
+          )}
           {datasets.data && datasets.data.items.length > 0 && (
             <>
               <h2 className="mt-6 text-sm font-medium">Recent uploads</h2>
@@ -66,9 +81,9 @@ export default function HomePage() {
           <SystemStatus />
           <Panel title="Agents ready">
             <PulseGauge
-              value={0}
-              label={`0 of ${agents.length} agents ready`}
-              caption={`0 / ${agents.length}`}
+              value={total ? ready / total : 0}
+              label={`${ready} of ${total} agents ready`}
+              caption={`${ready} / ${total}`}
             />
           </Panel>
           <Panel title="Your active sessions">

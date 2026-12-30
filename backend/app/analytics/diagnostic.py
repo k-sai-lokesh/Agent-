@@ -136,6 +136,8 @@ def compare_periods(data: Data, params: CompareParams) -> ToolResult:
         notes=[*notes, CAUSE_NOTE],
         rows_used=int(used.sum()),
         rows_total=len(data.frame),
+        direction=None if old is None or new is None else "up" if new > old else
+        "down" if new < old else "flat",
     )
 
 
@@ -353,6 +355,7 @@ def compare_groups(data: Data, params: GroupTestParams) -> ToolResult:
         "A difference between groups does not show that the grouping caused it.",
     ]
     findings = []
+    effect = None
     if all(np.ptp(v) == 0 for v in samples.values()):
         raise AnalysisError("Each group has identical values, so there is nothing to test.")
     with np.errstate(all="ignore"):
@@ -371,7 +374,7 @@ def compare_groups(data: Data, params: GroupTestParams) -> ToolResult:
                 f"Average {params.measure}: {name_a} {fmt(clean(a.mean()))}, {name_b} "
                 f"{fmt(clean(b.mean()))} (difference {fmt(clean(difference))})."
             )
-            d = clean(difference / pooled)
+            d = effect = clean(difference / pooled)
             if d is not None:
                 findings.append(
                     f"The size of the difference is {effect_size(d)} (Cohen's d = {d:+.2f})."
@@ -425,6 +428,7 @@ def compare_groups(data: Data, params: GroupTestParams) -> ToolResult:
             series=[Series(name=f"Average {params.measure}", values=[r[2] for r in rows])],
         ),
         notes=notes,
+        effect=effect,
         rows_used=sum(len(v) for v in samples.values()),
         rows_total=len(data.frame),
     )

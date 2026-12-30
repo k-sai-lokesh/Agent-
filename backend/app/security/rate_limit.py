@@ -54,3 +54,5 @@ register_limiter = RateLimiter(limit=10, window_seconds=3600)
 upload_limiter = RateLimiter(limit=30, window_seconds=600)
 profile_limiter = RateLimiter(limit=30, window_seconds=600)
 analytics_limiter = RateLimiter(limit=120, window_seconds=600)
+# A question can run several tools, so fewer are allowed.
+agent_limiter = RateLimiter(limit=60, window_seconds=600)

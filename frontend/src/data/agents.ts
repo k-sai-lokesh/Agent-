@@ -1,4 +1,4 @@
-/** The planned agents. Live status will come from the API once they exist. */
+/** The agents, for the public landing page. Signed-in pages ask the API which ones exist. */
 export const agents = [
   { name: "Supervisor", task: "Plans the work and picks the agents" },
   { name: "Data Engineer", task: "Loads and prepares datasets" },

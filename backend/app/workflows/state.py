@@ -1,0 +1,32 @@
+"""The state that flows through the graph. Plain data only: no tables, no connections."""
+
+import operator
+from typing import Annotated, TypedDict
+
+
+class AgentState(TypedDict, total=False):
+    # the request
+    execution_id: str
+    user_id: str
+    dataset_id: str
+    sheet: int
+    user_question: str
+    execution_mode: str
+    # what the data engineer found
+    dataset_schema: list[dict]
+    row_count: int
+    column_count: int
+    # agent outputs. Each analyst writes its own key, so they can run side by side.
+    data_quality_results: dict
+    analytical_plan: dict
+    selected_agents: list[str]
+    descriptive_results: list[dict]
+    diagnostic_results: list[dict]
+    # the outcome
+    results: list[dict]
+    answer: list[str]
+    suggestions: list[str]
+    workflow_status: str
+    # appended to by several agents
+    execution_trace: Annotated[list[dict], operator.add]
+    warnings: Annotated[list[str], operator.add]

@@ -11,9 +11,9 @@ Each phase adds its own screen as it goes, so there is always something to show.
 | 3 | CSV and Excel upload, safe storage, DatasetLoader | Done |
 | 4 | Profiling and data quality score | Done |
 | 5 | Allowlisted analytics tools, Analyze page with charts | Done |
-| 6 | LangGraph state, supervisor, routing, execution trace | Next |
-| 7 | Descriptive and diagnostic agents, analytics workspace | |
-| 8 | Predictive and prescriptive agents, what-if | |
+| 6 | LangGraph state, supervisor, routing, execution trace, Ask page | Done |
+| 7 | Descriptive and diagnostic agents, analytics workspace | Mostly done in 6 |
+| 8 | Predictive and prescriptive agents, what-if | Next |
 | 9 | Gemini planning, document search (RAG) | |
 | 10 | Dashboard, agent monitor, settings | |
 | 11 | Charts, PDF and Excel reports | |
@@ -33,6 +33,13 @@ Each phase adds its own screen as it goes, so there is always something to show.
 - **Put off from Phase 3:** dataset versions, comparing datasets and joining them. They matter
   once analysis exists.
 - **Added later, when first used:** Redis, MLflow, shadcn/ui. Nothing is installed early. Recharts was added in Phase 5.
+- **Phase 6 took in most of Phase 7.** Routing needs real agents to route to, so the
+  descriptive and diagnostic agents and the question screen were built together. What is left of
+  Phase 7 (KPI cards, deeper investigation) moves to Phases 10 and 11.
+- **Live progress moved to Phase 10.** A run takes well under a second on the sample data, so the
+  steps are returned with the answer. Server-Sent Events come with the agent monitor.
+- **No graph checkpoints yet.** Runs are short and never pause, so each finished run is saved to
+  the database instead.
 - **One analytics endpoint:** `/api/analytics/run` takes a tool name, in place of separate
   descriptive and diagnostic endpoints. The agents will call the same registry.
 

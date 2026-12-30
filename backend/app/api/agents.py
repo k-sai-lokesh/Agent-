@@ -1,0 +1,72 @@
+"""Ask a question; see which agents worked on it."""
+
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Query, Request, status
+
+from app.agents import planner
+from app.agents.catalog import agents
+from app.api.auth import client_ip, enforce
+from app.schemas.agents import AgentInfo, Execution, ExecutionPage, ExecutionRequest
+from app.security.dependencies import CurrentUser, Db
+from app.security.rate_limit import agent_limiter
+from app.services import dataset_loader, datasets, executions
+from app.services.auth import audit
+
+router = APIRouter(prefix="/api/agents", tags=["agents"])
+
+
+@router.get("", response_model=list[AgentInfo])
+def list_agents(_: CurrentUser) -> list[AgentInfo]:
+    return agents()
+
+
+@router.get("/suggestions", response_model=list[str])
+def suggestions(
+    dataset_id: uuid.UUID, user: CurrentUser, db: Db, sheet: Annotated[int, Query(ge=0)] = 0
+) -> list[str]:
+    """Example questions that fit this dataset's columns."""
+    dataset = datasets.find(db, user.id, dataset_id)
+    if not dataset or sheet >= len(dataset.sheets):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Dataset not found")
+    record = dataset.sheets[sheet]
+    columns = [planner.Column(c.name, c.kind, c.unique_count) for c in record.columns]
+    return planner.suggestions(columns, record.row_count)
+
+
+@router.post("/execute", response_model=Execution, status_code=status.HTTP_201_CREATED)
+def execute(body: ExecutionRequest, user: CurrentUser, request: Request, db: Db) -> Execution:
+    enforce(agent_limiter, str(user.id))
+    user_id = user.id
+    try:
+        record = executions.execute(db, user_id, body)
+    except dataset_loader.DatasetNotFound:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Dataset not found")
+    except dataset_loader.DatasetUnreadable as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(error))
+    audit(db, "agent_run", client_ip(request), user_id)
+    db.commit()
+    return executions.detail(record)
+
+
+@router.get("/executions", response_model=ExecutionPage)
+def list_executions(
+    user: CurrentUser,
+    db: Db,
+    dataset_id: uuid.UUID | None = None,
+    page: Annotated[int, Query(ge=1, le=10_000)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=50)] = 10,
+) -> ExecutionPage:
+    items, total = executions.history(db, user.id, dataset_id, page, page_size)
+    return ExecutionPage(
+        items=[executions.summary(r) for r in items], total=total, page=page, page_size=page_size
+    )
+
+
+@router.get("/executions/{execution_id}", response_model=Execution)
+def get_execution(execution_id: uuid.UUID, user: CurrentUser, db: Db) -> Execution:
+    record = executions.find(db, user.id, execution_id)
+    if not record:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+    return executions.detail(record)

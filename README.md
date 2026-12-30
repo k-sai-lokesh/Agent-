@@ -3,9 +3,10 @@
 **Multi-Agent Autonomous Data Analysis and Decision Engine**
 *Think Beyond Data. Decide with Intelligence.*
 
-Status: **Phases 1 to 5** are in place: foundation, accounts, CSV/Excel dataset upload, data
-quality checks with a score, and eight analysis tools with charts. Agents, prediction and
-natural-language questions are not built yet.
+Status: **Phases 1 to 6** are in place: foundation, accounts, CSV/Excel dataset upload, data
+quality checks with a score, eight analysis tools with charts, and a LangGraph team of five
+agents that answers typed questions. Questions are read by fixed rules; no language model is used
+yet. Prediction, recommendations, document search and reports are not built yet.
 See [docs/plan.md](docs/plan.md).
 
 ## Run on Windows
@@ -66,6 +67,22 @@ Limits: 20 MB per file, 200,000 rows, 500 columns, 3 million cells, 20 worksheet
 user. The size and dataset limits can be changed in `.env`. Uploaded files are kept in the
 `storage` folder, which Git ignores.
 
+## Ask a question
+
+Open **Ask**, pick a dataset and type a question, or click an example. A supervisor chooses which
+agents to run; the page shows each step, the answer, tables and charts.
+
+```mermaid
+flowchart LR
+  Q[Question] --> E[Data engineer] --> QA[Data quality] --> S[Supervisor]
+  S --> D[Descriptive] --> R[Supervisor review]
+  S --> G[Diagnostic] --> R
+  S -- nothing to run --> R
+```
+
+It understands column names and words such as "why", "top", "trend", "unusual" and "factors".
+[How it works](docs/phase-6-explained.md).
+
 ## Analysis
 
 Open **Analyze**, pick a dataset and a tool, check the choices and press **Run analysis**.
@@ -122,4 +139,9 @@ Interactive documentation is at http://localhost:8000/docs.
 | `DELETE /api/datasets/{id}` | Delete a dataset and its file | Yes |
 | `GET /api/analytics/tools` | The allowed analysis tools and their inputs | Yes |
 | `POST /api/analytics/run` | Run one tool on one of your datasets | Yes |
+| `GET /api/agents` | The ten agents and which are built | Yes |
+| `GET /api/agents/suggestions` | Example questions for a dataset (`dataset_id`, `sheet`) | Yes |
+| `POST /api/agents/execute` | Ask a question (`dataset_id`, `sheet`, `question`) | Yes |
+| `GET /api/agents/executions` | Your earlier questions (`dataset_id`, `page`, `page_size`) | Yes |
+| `GET /api/agents/executions/{id}` | One answer with its agent steps | Yes |
 | `GET /health`, `GET /ready` | Process and database status | No |

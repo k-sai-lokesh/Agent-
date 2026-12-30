@@ -7,6 +7,7 @@ import { errorMessage } from "../services/api";
 const links = [
   { to: "/dashboard", label: "Dashboard" },
   { to: "/datasets", label: "Datasets" },
+  { to: "/ask", label: "Ask" },
   { to: "/analyze", label: "Analyze" },
 ];
 

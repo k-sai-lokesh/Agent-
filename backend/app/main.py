@@ -11,7 +11,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import analytics, auth, datasets, health
+from app.api import agents, analytics, auth, datasets, health
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.security.upload_limit import UploadLimit
@@ -81,6 +81,7 @@ def create_app() -> FastAPI:
     app.include_router(auth.router)
     app.include_router(datasets.router)
     app.include_router(analytics.router)
+    app.include_router(agents.router)
     return app
 
 

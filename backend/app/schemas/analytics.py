@@ -42,6 +42,8 @@ class ToolResult(BaseModel):
     notes: list[str] = []  # assumptions, left-out rows and warnings
     rows_used: int
     rows_total: int
+    direction: Literal["up", "down", "flat"] | None = None  # period comparisons only
+    effect: float | None = None  # Cohen's d, for a two-group test
 
 
 class Choice(BaseModel):

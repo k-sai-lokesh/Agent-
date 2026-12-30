@@ -34,12 +34,12 @@ export default function LandingPage() {
           Think Beyond Data. Decide with Intelligence.
         </h1>
         <p className="mx-auto mt-3 max-w-2xl text-center text-slate-600 dark:text-slate-300">
-          A multi-agent data analysis engine, now being built. Accounts, dataset upload and
-          quality checks work today; analysis comes next.
+          A multi-agent data analysis engine, now being built. Upload, quality checks, analysis
+          and questions work today; prediction comes next.
         </p>
 
         <div className="mt-8 grid gap-3 lg:grid-cols-[14rem_1fr_14rem]">
-          <Panel title="Planned agents">
+          <Panel title="The agents">
             <AgentList />
           </Panel>
           {/* A clear window: the background mesh rests here. */}
