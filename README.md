@@ -68,10 +68,20 @@ not call the backend.
 
 ### "An Application Control policy has blocked this file"
 
-Windows Smart App Control can block new, unsigned Python extensions. If it blocks
-`meteorjson` (used inside LangGraph), AgentIQ uses Python's `json` module instead and prints a
-warning. The Windows notification can still appear and is harmless here. Do not turn Windows
-protection off for this.
+Windows Smart App Control can block new, unsigned compiled Python files. AgentIQ has pure-Python
+fallbacks for the two seen so far and prints a warning when it uses one:
+
+| Blocked | Used instead |
+|---|---|
+| `meteorjson` (inside LangGraph) | Python's `json` |
+| `psycopg` (database driver) | `pg8000` |
+
+The Windows notification can still appear and is harmless for these two. To list every file
+Windows refuses to load, run this from `backend`:
+
+```powershell
+.\.venv\Scripts\python.exe ..\scripts\check_blocked.py
+```
 
 ## Datasets
 

@@ -1,8 +1,11 @@
-"""Stand-in for `meteorjson` on computers where its compiled file cannot be loaded.
+"""Pure-Python fallbacks for computers that refuse to load some compiled files.
 
-Windows Smart App Control can block `meteorjson`, a JSON library that `langgraph_sdk`
-imports at start-up. AgentIQ never uses the SDK's client, so Python's own `json` module
-is enough. The blocked file stays blocked; it is simply not needed.
+Windows Smart App Control can block new, unsigned extension files. The blocked file stays
+blocked; AgentIQ simply does without it:
+
+* `meteorjson`, which `langgraph_sdk` imports at start-up. AgentIQ never uses the SDK's
+  client, so Python's own `json` module is enough.
+* `psycopg`, the PostgreSQL driver. `pg8000` does the same job and is written in Python.
 """
 
 import importlib
@@ -10,6 +13,7 @@ import json
 import logging
 import sys
 from collections.abc import Callable
+from functools import lru_cache
 from types import ModuleType
 from typing import Any
 
@@ -63,4 +67,14 @@ def ensure_json_library() -> bool:
     except ImportError as error:
         logger.warning("meteorjson could not be loaded (%s); using Python's json instead", error)
         sys.modules["meteorjson"] = _stand_in()
+        return False
+
+
+@lru_cache
+def psycopg_loads() -> bool:
+    try:
+        importlib.import_module("psycopg")
+        return True
+    except ImportError as error:
+        logger.warning("psycopg could not be loaded (%s); using pg8000 instead", error)
         return False
