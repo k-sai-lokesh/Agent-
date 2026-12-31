@@ -66,6 +66,13 @@ not call the backend.
 2. Start the backend and read its terminal for errors.
 3. Open http://localhost:8000/ready. It should show `"database":"up"`.
 
+### "An Application Control policy has blocked this file"
+
+Windows Smart App Control can block new, unsigned Python extensions. If it blocks
+`meteorjson` (used inside LangGraph), AgentIQ uses Python's `json` module instead and prints a
+warning. The Windows notification can still appear and is harmless here. Do not turn Windows
+protection off for this.
+
 ## Datasets
 
 Sign in, open **Datasets**, and upload a `.csv`, `.tsv`, `.xlsx` or `.xls` file. Files in
