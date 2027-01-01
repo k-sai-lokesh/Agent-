@@ -3,6 +3,7 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  Legend,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -26,10 +27,54 @@ const tooltip = (
   />
 );
 
-/** Bar and line charts hold one series. Results are drawn still, never animated. */
+// A forecast chart: what happened, what is expected, and the likely range around it.
+const styles: Record<string, { stroke: string; dash?: string; width: number }> = {
+  Actual: { stroke: "var(--chart-main)", width: 2 },
+  Forecast: { stroke: "var(--chart-second)", width: 2 },
+  Low: { stroke: "var(--chart-second)", dash: "4 4", width: 1 },
+  High: { stroke: "var(--chart-second)", dash: "4 4", width: 1 },
+};
+
+function SeriesLines({ chart, title }: { chart: Chart; title: string }) {
+  const data = chart.labels.map((label, index) => ({
+    label,
+    ...Object.fromEntries(chart.series.map((s) => [s.name, s.values[index] ?? null])),
+  }));
+  return (
+    <figure aria-label={`Chart: ${title}`} className="text-slate-600 dark:text-slate-300">
+      <figcaption className="mb-1 text-xs">
+        {chart.series.map((s) => s.name).join(", ")}. Dashed lines mark the likely range.
+      </figcaption>
+      <ResponsiveContainer width="100%" height={300} initialDimension={{ width: 600, height: 300 }}>
+        <LineChart data={data} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
+          <CartesianGrid vertical={false} stroke="currentColor" strokeOpacity={0.15} />
+          <XAxis dataKey="label" tick={axis} minTickGap={24} />
+          <YAxis tick={axis} tickFormatter={compact} width={56} />
+          {tooltip}
+          <Legend formatter={(name) => <span className="text-xs">{name}</span>} />
+          {chart.series.map((s) => (
+            <Line
+              key={s.name}
+              dataKey={s.name}
+              stroke={styles[s.name]?.stroke ?? "var(--chart-main)"}
+              strokeDasharray={styles[s.name]?.dash}
+              strokeWidth={styles[s.name]?.width ?? 2}
+              legendType="plainline"
+              dot={false}
+              isAnimationActive={false}
+            />
+          ))}
+        </LineChart>
+      </ResponsiveContainer>
+    </figure>
+  );
+}
+
+/** Results are drawn still, never animated. */
 export default function ResultChart({ chart, title }: { chart: Chart; title: string }) {
   const series = chart.series[0];
   if (!series) return null;
+  if (chart.series.length > 1) return <SeriesLines chart={chart} title={title} />;
   const data = chart.labels.map((label, index) => ({ label, value: series.values[index] ?? null }));
 
   return (

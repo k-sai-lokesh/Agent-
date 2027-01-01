@@ -1,8 +1,9 @@
 """The LangGraph workflow.
 
-START -> data_engineer -> data_quality -> supervisor -+-> descriptive --+-> review -> END
-                                                      +-> diagnostic  --+
-                                                      +----------------->  (nothing to run)
+START -> data_engineer -> data_quality -> supervisor
+supervisor  -> descriptive, diagnostic, predictive (only those planned, side by side)
+            -> prescriptive -> review -> END
+(the supervisor goes straight to prescriptive or review when nothing else is needed)
 """
 
 import uuid
@@ -34,16 +35,17 @@ def build():
     graph.add_node("supervisor", supervisor.plan_work)
     graph.add_node("descriptive", analysts.descriptive)
     graph.add_node("diagnostic", analysts.diagnostic)
+    graph.add_node("predictive", analysts.predictive)
+    graph.add_node("prescriptive", analysts.prescriptive)
     graph.add_node("review", supervisor.review)
 
     graph.add_edge(START, "data_engineer")
     graph.add_edge("data_engineer", "data_quality")
     graph.add_edge("data_quality", "supervisor")
-    graph.add_conditional_edges(
-        "supervisor", supervisor.route, ["descriptive", "diagnostic", "review"]
-    )
-    graph.add_edge("descriptive", "review")
-    graph.add_edge("diagnostic", "review")
+    graph.add_conditional_edges("supervisor", supervisor.route, [*supervisor.ANALYSTS, "review"])
+    for analyst in supervisor.FIRST:
+        graph.add_edge(analyst, "prescriptive")
+    graph.add_edge("prescriptive", "review")
     graph.add_edge("review", END)
     return graph.compile()
 

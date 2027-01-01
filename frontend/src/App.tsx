@@ -11,6 +11,7 @@ import LandingPage from "./pages/LandingPage";
 const DatasetsPage = lazy(() => import("./pages/DatasetsPage"));
 const AnalyzePage = lazy(() => import("./pages/AnalyzePage"));
 const AskPage = lazy(() => import("./pages/AskPage"));
+const PredictPage = lazy(() => import("./pages/PredictPage"));
 
 export default function App() {
   return (
@@ -26,6 +27,7 @@ export default function App() {
               <Route path="/datasets/:datasetId?" element={<DatasetsPage />} />
               <Route path="/ask/:datasetId?" element={<AskPage />} />
               <Route path="/analyze/:datasetId?" element={<AnalyzePage />} />
+              <Route path="/predict/:datasetId?" element={<PredictPage />} />
             </Route>
           </Route>
           <Route element={<AuthGate signedIn={false} />}>

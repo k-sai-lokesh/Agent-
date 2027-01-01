@@ -8,6 +8,7 @@ import re
 from dataclasses import dataclass
 
 from app.analytics import registry
+from app.ml import forecast as forecasting
 from app.schemas.agents import Plan, Task, Unavailable
 
 MAX_TASKS = 6
@@ -32,7 +33,7 @@ GENERIC = {
 # Different words for the same measure.
 METRICS = [
     {"revenue", "sale", "turnover", "income"},
-    {"profit", "earning"},
+    {"profit", "earning", "profitability", "profitable"},
     {"cost", "expense", "spend"},
     {"unit", "quantity", "demand"},
 ]
@@ -44,8 +45,14 @@ PREFERRED_MEASURES = [
 PREFERRED_GROUPS = ["category", "region", "product", "plan", "segment", "type", "department"]
 NUMBER_WORDS = {
     "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
-    "nine": 9, "ten": 10, "fifteen": 15, "twenty": 20,
+    "nine": 9, "ten": 10, "twelve": 12, "fifteen": 15, "twenty": 20,
 }
+# Words that make a percentage a fall.
+FALLING = (
+    r"decreas\w*|drop\w*|cut\w*|reduc\w*|lower\w*|fall\w*|fell|down|less|shrink\w*|halv\w*|declin\w*"
+)
+PERCENT = re.compile(r"([-+]?\d+(?:\.\d+)?)\s*(?:%|percent\b|pct\b)|\b(half|halve\w*|doubl\w*)\b")
+CLAUSE = re.compile(r"\band\b|\bif\b|\bthen\b|\bwhile\b|[,;?]")
 GROUPABLE = ("categorical", "boolean", "text")
 
 
@@ -121,6 +128,7 @@ class _Reading:
     def __init__(self, question: str, columns: list[Column], rows: int) -> None:
         self.columns = {c.name: c for c in columns}
         self.rows = rows
+        self.question = question.lower()
         self.words = words(question)
         self.plan = Plan()
         self.assumed: set[str] = set()
@@ -284,23 +292,192 @@ class _Reading:
             )
         )
 
+    # --- looking ahead ----------------------------------------------------------------
+
+    def outcome(self) -> Column | None:
+        """A named yes/no column, or a named category with a few values."""
+        for kinds in (("boolean",), ("categorical",)):
+            for c in self.named:
+                if c.kind in kinds and c.unique == 2:
+                    return c
+        return None
+
+    def target(self, what: str, exclude: set[str] = frozenset()) -> str | None:
+        """What to predict or improve: a named column, or a stated default."""
+        flag = self.outcome()
+        if flag and flag.name not in exclude:
+            return flag.name
+        named = next(
+            (c for c in self.named if c.kind == "numeric" and c.name not in exclude), None
+        )
+        if named:
+            return named.name
+        if self.missing_metric:
+            self.note(f"This dataset has no column for '{self.missing_metric}'.")
+            return None
+        numeric = [c for c in self.usable("numeric") if c.name not in exclude]
+        money = next(
+            (
+                c for wanted in ("revenue", "sale", "amount", "profit", "income")
+                for c in numeric if wanted in (stem(w) for w in words(c.name))
+            ),
+            None,
+        )
+        flags = [c for c in self.usable("boolean") if c.name not in exclude]
+        chosen = money or (flags[0] if flags else numeric[0] if numeric else None)
+        if not chosen:
+            self.note("This dataset has no column that could be predicted.")
+            return None
+        self.assume("target", f"You did not name {what}, so I used '{chosen.name}'.")
+        return chosen.name
+
+    def horizon(self) -> tuple[str, int]:
+        """(period, how many ahead) from "next three months" and the like."""
+        found = re.search(r"\bnext (?:(\d{1,3}|[a-z]+) )??(day|week|month|quarter|year)s?\b", self.text)
+        if found:
+            word, unit = found.group(1) or "", found.group(2)
+            count = int(word) if word.isdigit() else NUMBER_WORDS.get(word)
+            if count:
+                period, ahead = ("month", 12 * count) if unit == "year" else (unit, count)
+            elif word:  # "next few months"
+                period, ahead = "month", 3
+                self.assume("horizon", "You did not say how far ahead, so I looked 3 months ahead.")
+            else:
+                period, ahead = {"quarter": ("month", 3), "year": ("month", 12)}.get(unit, (unit, 1))
+        else:
+            unit = self.period()
+            period, ahead = ("month", 12) if unit == "year" else (unit or "month", 3)
+            self.assume(
+                "horizon", f"You did not say how far ahead, so I looked {ahead} {period}s ahead."
+            )
+        if ahead > forecasting.MAX_HORIZON:
+            ahead = forecasting.MAX_HORIZON
+            self.note(f"Only {ahead} {period}s ahead can be forecast.")
+        return period, max(ahead, 1)
+
+    def _predict(self) -> None:
+        flag = self.outcome()
+        from_inputs = self.says("from|using|based on")
+        over_time = self.says(r"forecast\w*|future|next(?: \w+)? (?:day|week|month|quarter|year)s?")
+        dates = self.usable("date")
+        counting = self.says("how many|count|number of")
+        if not flag and dates and not from_inputs:
+            self._forecast(counting)
+            return
+        if not flag and over_time and not dates:
+            self.date("the future cannot be forecast")
+            return
+        target = self.target("what to predict")
+        if not target:
+            return
+        inputs = [c.name for c in self.named if c.name != target] if from_inputs else []
+        if over_time and flag:
+            self.note(f"'{target}' is predicted row by row, not for a particular date.")
+        self.add(
+            "predict", {"target": target, "features": inputs or None},
+            f"Trains and tests models that predict '{target}'.",
+        )
+
+    def _forecast(self, counting: bool) -> None:
+        date = self.date("the future cannot be forecast")
+        chosen = self.measure_for("count" if counting else "")
+        if not date or not chosen:
+            return
+        aggregate, measure = chosen
+        if aggregate == "median":
+            aggregate = "sum"
+            self.assume("median", "Forecasts are of totals, not medians.")
+        group = self.named_group()
+        if group:
+            self.note(f"The forecast covers all rows together; it is not split by '{group}'.")
+        period, ahead = self.horizon()
+        self.add(
+            "forecast",
+            {"date": date, "aggregate": aggregate, "measure": measure, "period": period,
+             "horizon": ahead},
+            "Tests forecasting methods on past data and uses the most accurate.",
+        )
+
+    def changes(self) -> list[tuple[str, float]]:
+        """("unit_price", 10.0) for each "... price ... 10%" clause."""
+        found = []
+        numeric = self.usable("numeric")
+        for clause in CLAUSE.split(self.question):
+            amount = PERCENT.search(clause)
+            if not amount:
+                continue
+            number, word = amount.group(1), amount.group(2)
+            value = float(number) if number else (100.0 if word.startswith("doubl") else 50.0)
+            falling = re.search(rf"\b(?:{FALLING})\b", clause) is not None
+            if falling and not (word or "").startswith("doubl"):
+                value = -abs(value)
+            said = words(clause)
+            names = list(match_columns(said, numeric, self.rows))
+            if not names:  # "quantity" for a column called units
+                stems = {stem(w) for w in said}
+                alike = [
+                    c.name for group in METRICS if group & stems for c in numeric
+                    if group & {stem(w) for w in words(c.name)}
+                ]
+                names = sorted(alike, key=lambda n: len(words(n)))[:1]  # "units", not "unit_price"
+            if names:
+                found.append((names[-1], value))
+        return found
+
+    def _what_if(self) -> None:
+        changes = list(dict(self.changes()).items())
+        if not changes:
+            self.note(
+                "For a what-if, name a number column and a percentage, such as "
+                f"'what if {self._example_column()} rises by 10%?'"
+            )
+            return
+        if len(changes) > 2:
+            self.note("Only the first two changes were applied.")
+        if any(not -90 <= value <= 500 for _, value in changes):
+            self.note("A what-if change must be between -90% and +500%.")
+            return
+        changed = {name for name, _ in changes[:2]}
+        target = self.target("what to watch", exclude=changed)
+        if not target:
+            return
+        params = {"target": target, "column": changes[0][0], "change": changes[0][1]}
+        if len(changes) > 1:
+            params |= {"column2": changes[1][0], "change2": changes[1][1]}
+        self.add("what_if", params, f"Estimates how '{target}' would respond.")
+
+    def _example_column(self) -> str:
+        numeric = [c.name for c in self.usable("numeric")]
+        return next((n for n in numeric if "price" in n or "charge" in n), numeric[0] if numeric else "price")
+
+    def _recommend(self) -> None:
+        target = self.target("what to improve")
+        if target:
+            self.add(
+                "recommend", {"target": target},
+                f"Looks for patterns that point to actions on '{target}'.",
+            )
+
     def build(self) -> Plan:
+        percent = PERCENT.search(self.question) is not None
+        what_if = (
+            self.says(r"what if|simulat\w*|scenarios?")
+            or (self.says("if") and (percent or self.says("what")))
+            or (percent and self.says("should|suppose"))
+        )
         predict = self.says(
-            r"predict\w*|forecast\w*|will|expected|future|likely|next (?:month|quarter|year|week)"
-        )
+            r"predict\w*|forecast\w*|expected|future|likely to|"
+            r"next(?: \w+)? (?:day|week|month|quarter|year)s?"
+        ) or (self.says("will") and not what_if)
         prescribe = self.says(
-            r"recommend\w*|suggest\w*|should|improv\w*|optimi[sz]\w*|"
-            r"how (?:can|should) (?:we|i)|how to (?:increase|reduce|grow|decrease)"
-        )
-        if predict:
+            r"recommend\w*|suggest\w*|improv\w*|optimi[sz]\w*|"
+            r"how (?:can|should|do) (?:we|i)|how to (?:increase|reduce|grow|decrease)"
+        ) or (self.says("should") and not what_if)
+        ahead = predict or prescribe or what_if
+        if self.says("pdf|excel|export|download"):
             self.plan.unavailable.append(Unavailable(
-                agent="predictive",
-                message="Prediction and forecasting are not built yet (Phase 8).",
-            ))
-        if prescribe:
-            self.plan.unavailable.append(Unavailable(
-                agent="prescriptive",
-                message="Recommendations and what-ifs are not built yet (Phase 8).",
+                agent="report",
+                message="PDF and Excel reports are not built yet (Phase 11).",
             ))
 
         overview = self.says(r"overview|summar\w*|describ\w*|profile|report|analy[sz]e (?:this|the|my)")
@@ -313,11 +490,11 @@ class _Reading:
         two_periods = self.says(
             r"(?:last|past|previous) (?:two |2 )?(?:quarters?|months?|years?)|"
             r"(?:quarter|month|year) over (?:quarter|month|year)|period over period"
-        ) and not predict
+        ) and not ahead
         factors = self.says(
             r"correlat\w*|relat(?:ed|es|ion|ions|ionship|ionships)?|factors?|influenc\w*|"
             r"affect\w*|driv\w*|impact\w*|associat\w*|depend\w*"
-        )
+        ) and not what_if
         unusual = self.says(r"unusual|anomal\w*|outliers?|strange|suspicious|abnormal|fraud\w*|odd")
         differ = self.says(r"differ\w*|significant\w*")
         trend = self.says(
@@ -346,11 +523,11 @@ class _Reading:
         if overview:
             self._overview()
 
-        compare_time = not explain_target and (
+        compare_time = not explain_target and not what_if and (
             two_periods
             or (comparing and self.period() is not None)
             or (why and (change or self.named_measure() is not None))
-            or (change and not (factors or predict or prescribe))
+            or (change and not (factors or ahead))
         )
         if compare_time:
             self._compare_time(why)
@@ -372,7 +549,10 @@ class _Reading:
                 self.add("anomalies", {"column": measure}, "You asked for unusual values.")
 
         group = self.named_group()
-        handled = compare_time or explain_target or factors
+        # A question about the future or about actions is not also a request for a ranking,
+        # unless it says so.
+        asked_ranking = self.says(r"rank\w*|compar\w*|(?:top|bottom) \w+")
+        handled = compare_time or explain_target or factors or (ahead and not asked_ranking)
         if not handled:
             grouped = group is not None and (
                 ranking or which or counting or bool(self.after_by) or comparing or differ
@@ -394,7 +574,7 @@ class _Reading:
                 self.add("distribution", {"column": column}, "You asked how values are spread.")
 
         asks_total = self.says(r"total|sum|average|mean|median|how much|how many|maximum|minimum")
-        if not self.plan.tasks and not self.plan.unavailable and asks_total:
+        if not self.plan.tasks and not self.plan.unavailable and not ahead and asks_total:
             focus = self.named_measure()
             if focus or counting:
                 self.add(
@@ -403,6 +583,13 @@ class _Reading:
                 )
             elif self.missing_metric:
                 self.note(f"This dataset has no column for '{self.missing_metric}'.")
+
+        if what_if:
+            self._what_if()
+        elif predict:
+            self._predict()
+        if prescribe:
+            self._recommend()
 
         if len(self.plan.tasks) > MAX_TASKS:
             self.plan.tasks = self.plan.tasks[:MAX_TASKS]
@@ -527,6 +714,14 @@ def suggestions(columns: list[Column], rows: int) -> list[str]:
         examples.append(f"Which factors influence {flag}?")
     elif len(numeric) > 1:
         examples.append(f"What is related to {measure}?")
+    if measure and reading.usable("date"):
+        examples.append(f"Forecast {measure} for the next 3 months")
+    elif flag:
+        examples.append(f"Predict {flag}")
+    if flag:
+        examples.append(f"What should we do about {flag}?")
+    elif measure:
+        examples.append(f"How can we improve {measure}?")
     if measure:
         examples.append(f"Find unusual values of {measure}")
     return examples

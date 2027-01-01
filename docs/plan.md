@@ -13,8 +13,8 @@ Each phase adds its own screen as it goes, so there is always something to show.
 | 5 | Allowlisted analytics tools, Analyze page with charts | Done |
 | 6 | LangGraph state, supervisor, routing, execution trace, Ask page | Done |
 | 7 | Descriptive and diagnostic agents, analytics workspace | Mostly done in 6 |
-| 8 | Predictive and prescriptive agents, what-if | Next |
-| 9 | Gemini planning, document search (RAG) | |
+| 8 | Predictive and prescriptive agents, what-if, Predict page | Done |
+| 9 | Gemini planning, document search (RAG) | Next |
 | 10 | Dashboard, agent monitor, settings | |
 | 11 | Charts, PDF and Excel reports | |
 | 12 | Security review, end-to-end tests, free deployment | |
@@ -42,6 +42,10 @@ Each phase adds its own screen as it goes, so there is always something to show.
   the database instead.
 - **One analytics endpoint:** `/api/analytics/run` takes a tool name, in place of separate
   descriptive and diagnostic endpoints. The agents will call the same registry.
+
+- **Models are not stored, only their results.** Training is repeatable, and loading a saved
+  model file can run code.
+- **Put off from Phase 8:** MLflow, tuning model settings, budget optimisation.
 
 ## If time runs short
 

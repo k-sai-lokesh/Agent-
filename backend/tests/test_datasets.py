@@ -233,7 +233,7 @@ def test_run_an_analysis_on_your_own_dataset_only(database: Engine) -> None:
     assert result.status_code == 200
     assert result.json()["table"]["rows"][0][:2] == ["North", 6]
     assert other.post("/api/analytics/run", json=body).status_code == 404
-    assert len(owner.get("/api/analytics/tools").json()) == 8
+    assert len(owner.get("/api/analytics/tools").json()) == 12
 
     bad = body | {"params": {"group_by": "missing"}, "tool": "distribution"}
     assert owner.post("/api/analytics/run", json=bad).status_code == 422

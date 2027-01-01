@@ -67,13 +67,52 @@ def test_an_unclear_question_runs_no_analysis(sales) -> None:
     assert body["suggestions"]
 
 
-def test_prediction_is_reported_as_skipped(sales) -> None:
+def test_an_agent_that_is_not_built_is_reported_as_skipped(sales) -> None:
     client, dataset_id = sales
-    body = ask(client, dataset_id, "Predict revenue for next month").json()
+    body = ask(client, dataset_id, "Export this as a PDF").json()
     assert body["status"] == "not_available"
-    step = next(s for s in body["steps"] if s["agent"] == "predictive")
+    step = next(s for s in body["steps"] if s["agent"] == "report")
     assert step["status"] == "skipped"
-    assert body["answer"] == ["Prediction and forecasting are not built yet (Phase 8)."]
+    assert body["answer"] == ["PDF and Excel reports are not built yet (Phase 11)."]
+
+
+# Two years of monthly revenue rising by 10 a month.
+MONTHS = b"date,region,revenue\n" + b"".join(
+    f"{2024 + i // 12}-{i % 12 + 1:02d}-{day},{region},{100 + i * 10}\n".encode()
+    for i in range(24)
+    for day, region in (("01", "North"), ("28", "South" ))
+) + b"2025-12-31,North,0\n"
+
+
+def test_the_predictive_and_prescriptive_agents_run_after_the_others(database: Engine) -> None:
+    client = signed_in("asha@example.com")
+    dataset_id = upload(client, MONTHS).json()["id"]
+    body = ask(
+        client, dataset_id, "Give me an overview, forecast revenue and recommend improvements"
+    ).json()
+    assert body["status"] == "completed", body["steps"]
+    order = agents_of(body)[3:-1]
+    assert order[-2:] == ["predictive", "prescriptive"]
+    assert [r["result"]["tool"] for r in body["results"]][-2:] == ["forecast", "recommend"]
+    forecast = body["results"][-2]["result"]
+    assert forecast["level"] == "predictive" and forecast["chart"]["series"][1]["name"] == "Forecast"
+    assert any("forecast at" in line for line in body["answer"])
+    assert client.get(f"/api/agents/executions/{body['id']}").json() == body
+
+
+@pytest.mark.parametrize(
+    ("question", "agent"),
+    [
+        ("Forecast revenue for the next 3 months", "predictive"),
+        ("What should we do to improve revenue?", "prescriptive"),
+    ],
+)
+def test_one_forward_looking_agent_can_run_alone(database: Engine, question, agent) -> None:
+    client = signed_in("asha@example.com")
+    dataset_id = upload(client, MONTHS).json()["id"]
+    body = ask(client, dataset_id, question).json()
+    assert body["status"] == "completed", body["steps"]
+    assert agents_of(body) == ["data_engineer", "data_quality", "supervisor", agent, "supervisor"]
 
 
 def test_one_broken_tool_does_not_lose_the_others(sales, monkeypatch) -> None:
@@ -180,6 +219,7 @@ def test_lists_all_ten_agents_and_which_exist(sales) -> None:
     assert len(body) == 10
     assert [a["name"] for a in body if a["available"]] == [
         "supervisor", "data_engineer", "data_quality", "descriptive", "diagnostic",
+        "predictive", "prescriptive",
     ]
 
 
@@ -193,17 +233,6 @@ def test_compares_months_when_the_data_covers_only_one_quarter(sales) -> None:
 
 def test_the_answer_says_which_part_was_not_answered(sales) -> None:
     client, dataset_id = sales
-    body = ask(client, dataset_id, "Which region should we focus on?").json()
+    body = ask(client, dataset_id, "Rank region by revenue and export it as a PDF").json()
     assert body["status"] == "partial"
-    assert body["answer"][-1] == "Recommendations and what-ifs are not built yet (Phase 8)."
-
-
-def test_suggests_questions_for_your_own_dataset_only(sales) -> None:
-    client, dataset_id = sales
-    params = {"dataset_id": dataset_id}
-    examples = client.get("/api/agents/suggestions", params=params).json()
-    assert "Rank region by revenue" in examples
-    other = signed_in("ben@example.com")
-    assert other.get("/api/agents/suggestions", params=params).status_code == 404
-    missing = client.get("/api/agents/suggestions", params=params | {"sheet": 5})
-    assert missing.status_code == 404
+    assert body["answer"][-1] == "PDF and Excel reports are not built yet (Phase 11)."

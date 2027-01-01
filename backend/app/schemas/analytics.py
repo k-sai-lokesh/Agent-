@@ -6,7 +6,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-Level = Literal["descriptive", "diagnostic"]
+Level = Literal["descriptive", "diagnostic", "predictive", "prescriptive"]
 Cell = str | int | float | None
 NumberFormat = Literal["text", "number", "integer", "percent", "p_value"]
 
@@ -32,6 +32,14 @@ class Chart(BaseModel):
     series: list[Series]
 
 
+class Section(BaseModel):
+    """A further table or chart under a result, with its own heading."""
+
+    title: str
+    table: ResultTable | None = None
+    chart: Chart | None = None
+
+
 class ToolResult(BaseModel):
     tool: str
     title: str
@@ -39,6 +47,7 @@ class ToolResult(BaseModel):
     findings: list[str]  # plain sentences, written from the computed numbers
     table: ResultTable
     chart: Chart | None = None
+    sections: list[Section] = []
     notes: list[str] = []  # assumptions, left-out rows and warnings
     rows_used: int
     rows_total: int

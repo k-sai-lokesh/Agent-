@@ -1,0 +1,4 @@
+# Optional. The app works without it and says so.
+#   pip install -r requirements-optional.txt
+# XGBoost 3.4.1 needs Python 3.12 or newer; on 3.11 it is skipped.
+xgboost==3.4.1; python_version >= "3.12"

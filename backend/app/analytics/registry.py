@@ -12,6 +12,7 @@ from pydantic import ValidationError
 
 from app.analytics import descriptive, diagnostic
 from app.analytics.common import AGGREGATES, AnalysisError, Data, Params
+from app.ml import tools as ml
 from app.schemas.analytics import Choice, FieldInfo, Level, ToolInfo, ToolResult
 
 
@@ -46,6 +47,14 @@ TOOLS: dict[str, Tool] = {
         Tool("compare_groups", "Test group differences", "Whether groups differ by more than "
              "chance would explain.", "diagnostic", diagnostic.GroupTestParams,
              diagnostic.compare_groups),
+        Tool("predict", "Predict a column", "Trains and compares models, then tests the best "
+             "one on rows it has not seen.", "predictive", ml.PredictParams, ml.predict),
+        Tool("forecast", "Forecast over time", "Looks ahead, after testing several methods on "
+             "past data.", "predictive", ml.ForecastParams, ml.run_forecast),
+        Tool("what_if", "What if", "Changes a column by a percentage and asks trained models "
+             "what follows.", "prescriptive", ml.WhatIfParams, ml.what_if),
+        Tool("recommend", "Recommendations", "Actions suggested by patterns in the data, with "
+             "the evidence for each.", "prescriptive", ml.RecommendParams, ml.recommendations),
     )
 }
 

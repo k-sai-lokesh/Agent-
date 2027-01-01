@@ -1,6 +1,6 @@
 import type { ColumnInfo } from "./datasets";
 
-export type Level = "descriptive" | "diagnostic";
+export type Level = "descriptive" | "diagnostic" | "predictive" | "prescriptive";
 export type Cell = string | number | null;
 
 export interface FieldInfo {
@@ -32,13 +32,25 @@ export interface Chart {
   series: { name: string; values: (number | null)[] }[];
 }
 
+export interface Table {
+  columns: TableColumn[];
+  rows: Cell[][];
+}
+
+export interface Section {
+  title: string;
+  table: Table | null;
+  chart: Chart | null;
+}
+
 export interface ToolResult {
   tool: string;
   title: string;
   level: Level;
   findings: string[];
-  table: { columns: TableColumn[]; rows: Cell[][] };
+  table: Table;
   chart: Chart | null;
+  sections?: Section[];
   notes: string[];
   rows_used: number;
   rows_total: number;

@@ -1,4 +1,4 @@
-"""The descriptive and diagnostic agents. Each runs the tools planned for it."""
+"""The four analysis agents. Each runs the tools planned for it."""
 
 import logging
 
@@ -49,3 +49,13 @@ def descriptive(state: AgentState, runtime: Runtime[Context]) -> dict:
 def diagnostic(state: AgentState, runtime: Runtime[Context]) -> dict:
     results, trace = _run_tasks("diagnostic", state, runtime.context)
     return {"diagnostic_results": results, "execution_trace": trace}
+
+
+def predictive(state: AgentState, runtime: Runtime[Context]) -> dict:
+    results, trace = _run_tasks("predictive", state, runtime.context)
+    return {"predictive_results": results, "execution_trace": trace}
+
+
+def prescriptive(state: AgentState, runtime: Runtime[Context]) -> dict:
+    results, trace = _run_tasks("prescriptive", state, runtime.context)
+    return {"prescriptive_results": results, "execution_trace": trace}

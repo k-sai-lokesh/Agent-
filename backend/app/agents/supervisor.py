@@ -7,7 +7,10 @@ from app.schemas.agents import Plan
 from app.schemas.analytics import ToolResult
 from app.workflows.state import AgentState
 
-ANALYSTS = ("descriptive", "diagnostic")
+# These can run side by side. The prescriptive agent follows them, so that it can reuse a
+# model the predictive agent has just trained.
+FIRST = ("descriptive", "diagnostic", "predictive")
+ANALYSTS = (*FIRST, "prescriptive")
 
 
 def _columns(state: AgentState) -> list[Column]:
@@ -41,8 +44,9 @@ def plan_work(state: AgentState) -> dict:
 
 
 def route(state: AgentState) -> list[str]:
-    """Which nodes run next. Two analysts run in parallel."""
-    return state["selected_agents"] or ["review"]
+    """Which nodes run next. The first three analysts run in parallel."""
+    selected = state["selected_agents"]
+    return [a for a in selected if a in FIRST] or selected or ["review"]
 
 
 def _sound(item: dict) -> bool:
@@ -60,7 +64,7 @@ def review(state: AgentState) -> dict:
     warnings: list[str] = []
     plan = Plan.model_validate(state["analytical_plan"])
     with step(trace, "supervisor", "Check the results and write the answer") as record:
-        produced = state.get("descriptive_results", []) + state.get("diagnostic_results", [])
+        produced = [r for a in ANALYSTS for r in state.get(f"{a}_results", [])]
         results = sorted((r for r in produced if _sound(r)), key=lambda r: r["position"])
         if len(results) < len(produced):
             warnings.append("A result that failed its checks was left out.")

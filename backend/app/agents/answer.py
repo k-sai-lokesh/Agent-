@@ -80,6 +80,12 @@ def compose(question: str, results: list[dict]) -> list[str]:
                 lines.append("You asked about a rise, but there was none between these periods.")
             lines.append(result["findings"][0])
             lines += [f for f in result["findings"][1:] if f.startswith("The largest move")]
+        elif tool in ("predict", "forecast", "what_if", "recommend"):
+            lines += result["findings"]
+            if tool == "predict":
+                lines += [n for n in result["notes"] if n.startswith("In your data")]
+            if tool == "recommend" and result["table"]["rows"]:
+                lines.append("These come from past patterns, not proof that an action will work.")
         else:
             lines += result["findings"][:2]
 

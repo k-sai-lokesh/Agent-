@@ -1,5 +1,8 @@
 # Phase 6 explained (interview notes)
 
+*Phase 8 added the predictive and prescriptive agents to this graph; see
+[phase-8-explained.md](phase-8-explained.md).*
+
 ## Short version
 
 You type a question. A LangGraph workflow loads the dataset, checks its quality, plans which

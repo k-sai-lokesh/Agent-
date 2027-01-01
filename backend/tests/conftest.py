@@ -24,6 +24,7 @@ from app.security.rate_limit import (
     login_limiter,
     profile_limiter,
     register_limiter,
+    training_limiter,
     upload_limiter,
 )
 

@@ -56,3 +56,5 @@ profile_limiter = RateLimiter(limit=30, window_seconds=600)
 analytics_limiter = RateLimiter(limit=120, window_seconds=600)
 # A question can run several tools, so fewer are allowed.
 agent_limiter = RateLimiter(limit=60, window_seconds=600)
+# Training is the most expensive thing a user can ask for.
+training_limiter = RateLimiter(limit=40, window_seconds=600)

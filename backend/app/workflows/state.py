@@ -22,6 +22,8 @@ class AgentState(TypedDict, total=False):
     selected_agents: list[str]
     descriptive_results: list[dict]
     diagnostic_results: list[dict]
+    predictive_results: list[dict]
+    prescriptive_results: list[dict]
     # the outcome
     results: list[dict]
     answer: list[str]

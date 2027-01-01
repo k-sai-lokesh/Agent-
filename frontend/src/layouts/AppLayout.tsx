@@ -9,6 +9,7 @@ const links = [
   { to: "/datasets", label: "Datasets" },
   { to: "/ask", label: "Ask" },
   { to: "/analyze", label: "Analyze" },
+  { to: "/predict", label: "Predict" },
 ];
 
 /** Header and navigation shared by the signed-in pages. */
@@ -18,7 +19,7 @@ export default function AppLayout() {
     <div className="mx-auto max-w-6xl px-4 py-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <span className="text-xl font-semibold text-blue-700 dark:text-cyan-400">AgentIQ</span>
-        <nav aria-label="Main" className="flex gap-1 text-sm">
+        <nav aria-label="Main" className="flex flex-wrap gap-1 text-sm">
           {links.map((link) => (
             <NavLink
               key={link.to}

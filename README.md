@@ -3,10 +3,10 @@
 **Multi-Agent Autonomous Data Analysis and Decision Engine**
 *Think Beyond Data. Decide with Intelligence.*
 
-Status: **Phases 1 to 6** are in place: foundation, accounts, CSV/Excel dataset upload, data
-quality checks with a score, eight analysis tools with charts, and a LangGraph team of five
-agents that answers typed questions. Questions are read by fixed rules; no language model is used
-yet. Prediction, recommendations, document search and reports are not built yet.
+Status: **Phases 1 to 6 and 8** are in place: accounts, CSV/Excel upload, data quality checks,
+analysis tools with charts, prediction, forecasting, what-ifs, recommendations, and a LangGraph
+team of seven agents that answers typed questions. Questions are read by fixed rules; no language
+model is used yet. Document search and reports are not built yet.
 See [docs/plan.md](docs/plan.md).
 
 ## Run on Windows
@@ -36,6 +36,7 @@ py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt
 alembic upgrade head    # creates or updates the database tables
+pip install -r requirements-optional.txt    # optional: adds XGBoost to the comparison
 uvicorn app.main:app --reload --port 8000
 ```
 
@@ -76,7 +77,8 @@ fallbacks for the two seen so far and prints a warning when it uses one:
 | `meteorjson` (inside LangGraph) | Python's `json` |
 | `psycopg` (database driver) | `pg8000` |
 
-The Windows notification can still appear and is harmless for these two. To list every file
+The Windows notification can still appear and is harmless for these two. If Windows blocks a
+machine learning library, the app still starts; prediction says what it could not load. To list every file
 Windows refuses to load, run this from `backend`:
 
 ```powershell
@@ -101,13 +103,28 @@ agents to run; the page shows each step, the answer, tables and charts.
 ```mermaid
 flowchart LR
   Q[Question] --> E[Data engineer] --> QA[Data quality] --> S[Supervisor]
-  S --> D[Descriptive] --> R[Supervisor review]
-  S --> G[Diagnostic] --> R
+  S --> D[Descriptive] --> P
+  S --> G[Diagnostic] --> P
+  S --> F[Predictive] --> P[Prescriptive] --> R[Supervisor review]
   S -- nothing to run --> R
 ```
 
-It understands column names and words such as "why", "top", "trend", "unusual" and "factors".
+Only the agents a question needs do any work. It understands column names and words such as
+"why", "top", "trend", "unusual", "forecast", "what if ... 10%" and "recommend".
 [How it works](docs/phase-6-explained.md).
+
+## Predict
+
+Open **Predict** and pick a dataset.
+
+| Tab | What it does |
+|---|---|
+| Predict | Compares models on a column and tests the best on rows it has not seen |
+| Forecast | Looks ahead by day, week, month or quarter |
+| What if | Changes a number by a percentage and shows the effect |
+| Recommend | Suggests actions, with the evidence for each |
+
+Predictions and forecasts are saved. [How they work and their limits](docs/phase-8-explained.md).
 
 ## Analysis
 
@@ -165,6 +182,11 @@ Interactive documentation is at http://localhost:8000/docs.
 | `DELETE /api/datasets/{id}` | Delete a dataset and its file | Yes |
 | `GET /api/analytics/tools` | The allowed analysis tools and their inputs | Yes |
 | `POST /api/analytics/run` | Run one tool on one of your datasets | Yes |
+| `GET /api/predictions/targets` | Columns that can be predicted (`dataset_id`, `sheet`) | Yes |
+| `POST /api/predictions/train` | Train, test and save (`dataset_id`, `sheet`, `params`) | Yes |
+| `POST /api/predictions/forecast` | Forecast and save (`dataset_id`, `sheet`, `params`) | Yes |
+| `GET /api/predictions/models` | Your saved models (`dataset_id`, `page`, `page_size`) | Yes |
+| `GET /api/predictions/models/{id}/evaluation` | One saved result with every score | Yes |
 | `GET /api/agents` | The ten agents and which are built | Yes |
 | `GET /api/agents/suggestions` | Example questions for a dataset (`dataset_id`, `sheet`) | Yes |
 | `POST /api/agents/execute` | Ask a question (`dataset_id`, `sheet`, `question`) | Yes |

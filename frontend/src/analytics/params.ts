@@ -8,7 +8,11 @@ export function columnsFor(field: FieldInfo, columns: ColumnInfo[]): ColumnInfo[
   return field.kinds.flatMap((kind) => columns.filter((column) => column.kind === kind));
 }
 
-export function startingValues(fields: FieldInfo[], columns: ColumnInfo[]): Values {
+export function startingValues(
+  fields: FieldInfo[],
+  columns: ColumnInfo[],
+  initial: Values = {},
+): Values {
   const values: Values = {};
   for (const field of fields) {
     if (field.type === "columns") values[field.name] = [];
@@ -19,7 +23,7 @@ export function startingValues(fields: FieldInfo[], columns: ColumnInfo[]): Valu
       values[field.name] = fill ? (columnsFor(field, columns)[0]?.name ?? "") : "";
     } else values[field.name] = String(field.default ?? "");
   }
-  return values;
+  return { ...values, ...initial };
 }
 
 /** Counting rows needs no column to measure. */

@@ -7,10 +7,12 @@
 :root {
   --chart-main: #257de0;
   --chart-negative: #d64545;
+  --chart-second: #f47230;
 }
 .dark {
   --chart-main: #338ced;
   --chart-negative: #e66767;
+  --chart-second: #e76624;
 }
 
 body {

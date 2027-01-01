@@ -11,19 +11,35 @@ export default function ToolForm({
   columns,
   busy,
   onRun,
+  initial,
+  action = "Run analysis",
 }: {
   tool: ToolInfo;
   columns: ColumnInfo[];
   busy: boolean;
   onRun: (params: Record<string, unknown>) => void;
+  /** Values to start with instead of the usual ones. */
+  initial?: Values;
+  action?: string;
 }) {
-  const [values, setValues] = useState<Values>(() => startingValues(tool.fields, columns));
+  const [values, setValues] = useState<Values>(() => startingValues(tool.fields, columns, initial));
   const set = (name: string, value: Values[string]) => setValues({ ...values, [name]: value });
   const blocked = tool.fields.find((f) => f.required && f.kinds.length > 0 && !columnsFor(f, columns).length);
 
+  // The column being predicted cannot also be one of the inputs.
+  const inputsFor = (field: FieldInfo) =>
+    columnsFor(field, columns).filter((column) => column.name !== values.target);
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    onRun(toParams(tool.fields, values));
+    const params = toParams(tool.fields, values);
+    for (const field of tool.fields) {
+      const chosen = params[field.name];
+      if (field.type === "columns" && Array.isArray(chosen)) {
+        params[field.name] = chosen.filter((name) => name !== values.target);
+      }
+    }
+    onRun(params);
   };
 
   const control = (field: FieldInfo) => {
@@ -36,7 +52,7 @@ export default function ToolForm({
             {field.label} (tick none to use every one)
           </legend>
           <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
-            {columnsFor(field, columns).map((column) => (
+            {inputsFor(field).map((column) => (
               <label key={column.name} className="flex items-center gap-1 text-sm">
                 <input
                   type="checkbox"
@@ -122,7 +138,7 @@ export default function ToolForm({
           disabled={busy || blocked !== undefined}
           className="rounded-md bg-blue-600 px-4 py-1.5 text-sm text-white disabled:opacity-50"
         >
-          {busy ? "Running…" : "Run analysis"}
+          {busy ? "Running…" : action}
         </button>
       </div>
     </form>

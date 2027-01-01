@@ -14,6 +14,8 @@ import type { ColumnInfo } from "../types/datasets";
 const questions: Record<Level, string> = {
   descriptive: "What happened?",
   diagnostic: "Why did it happen?",
+  predictive: "What might happen next?",
+  prescriptive: "What should we do?",
 };
 
 function Problem({ error }: { error: unknown }) {

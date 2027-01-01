@@ -97,23 +97,98 @@ def test_tests_each_number_column_against_the_outcome_asked_about(question: str)
 
 
 @pytest.mark.parametrize(
-    ("question", "agent"),
+    ("question", "measure", "period", "ahead"),
     [
-        ("Predict next month's sales.", "predictive"),
-        ("Who is likely to churn?", "predictive"),
-        ("Recommend ways to improve profitability.", "prescriptive"),
+        ("Predict next month's sales.", "revenue", "month", 1),
+        ("Predict revenue for the next three months", "revenue", "month", 3),
+        ("Forecast units next quarter", "units", "month", 3),
+        ("What will revenue be next year?", "revenue", "month", 12),
+        ("Forecast weekly units for the next 8 weeks", "units", "week", 8),
     ],
 )
-def test_says_what_is_not_built_instead_of_faking_it(question: str, agent: str) -> None:
+def test_reads_how_far_ahead_to_forecast(question, measure, period, ahead) -> None:
+    assert tools(question) == ["forecast"]
+    assert params(question, "forecast") == {
+        "date": "date", "aggregate": "sum", "measure": measure, "period": period, "horizon": ahead,
+    }
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["Which customers are likely to churn?", "Who is likely to churn?", "Predict churn"],
+)
+def test_predicts_an_outcome_row_by_row(question: str) -> None:
+    assert params(question, "predict", CHURN) == {"target": "churned"}
+
+
+def test_uses_only_the_inputs_named() -> None:
+    assert params("Predict revenue based on region and units", "predict") == {
+        "target": "revenue", "features": ["region", "units"],
+    }
+
+
+@pytest.mark.parametrize(
+    ("question", "columns", "expected"),
+    [
+        ("What happens to revenue if product prices increase by 10%?", SALES,
+         {"target": "revenue", "column": "unit_price", "change": 10.0}),
+        ("If we increase unit price by 10% and reduce units by 5%, what happens to revenue?", SALES,
+         {"target": "revenue", "column": "unit_price", "change": 10.0,
+          "column2": "units", "change2": -5.0}),
+        ("What if quantity drops 20 percent?", SALES,
+         {"target": "revenue", "column": "units", "change": -20.0}),
+        ("What happens to churn if support tickets drop by 50%?", CHURN,
+         {"target": "churned", "column": "support_tickets", "change": -50.0}),
+        ("What if support tickets are halved?", CHURN,
+         {"target": "churned", "column": "support_tickets", "change": -50.0}),
+    ],
+)
+def test_reads_a_what_if(question, columns, expected) -> None:
+    assert tools(question, columns) == ["what_if"]
+    assert params(question, "what_if", columns) == expected
+
+
+def test_a_what_if_without_an_amount_asks_for_one() -> None:
+    result = plan("What if we raise prices?", SALES, 1200)
+    assert result.tasks == []
+    assert "percentage" in result.notes[0]
+
+
+def test_reads_a_request_for_advice() -> None:
+    assert params("How can we reduce churn?", "recommend", CHURN) == {"target": "churned"}
+    assert params("Which region should we focus on?", "recommend") == {"target": "revenue"}
+    assert tools("Why did revenue fall and what should we do?") == [
+        "compare_periods", "trend", "recommend",
+    ]
+
+
+@pytest.mark.parametrize(
+    "question", ["Recommend ways to improve profitability.", "Forecast profit for next year"]
+)
+def test_does_not_look_ahead_with_a_stand_in_column(question: str) -> None:
     result = plan(question, SALES, 1200)
     assert result.tasks == []
-    assert [u.agent for u in result.unavailable] == [agent]
+    assert "no column for 'profit" in result.notes[0]
 
 
-def test_does_the_part_it_can_of_a_mixed_question() -> None:
+def test_cannot_forecast_without_dates() -> None:
+    result = plan("Forecast monthly charge for next month", CHURN, 1200)
+    assert result.tasks == []
+    assert result.notes == ["This dataset has no date column, so the future cannot be forecast."]
+
+
+def test_answers_every_part_of_a_mixed_question() -> None:
     result = plan("Give me an overview, predict revenue and recommend improvements", SALES, 1200)
-    assert [t.tool for t in result.tasks] == ["summary", "distribution", "trend"]
-    assert [u.agent for u in result.unavailable] == ["predictive", "prescriptive"]
+    assert [t.tool for t in result.tasks] == [
+        "summary", "distribution", "trend", "forecast", "recommend",
+    ]
+    assert [t.agent for t in result.tasks][3:] == ["predictive", "prescriptive"]
+
+
+def test_says_what_is_not_built_instead_of_faking_it() -> None:
+    result = plan("Export this as a PDF", SALES, 1200)
+    assert result.tasks == []
+    assert [u.agent for u in result.unavailable] == ["report"]
 
 
 @pytest.mark.parametrize("question", ["hello there", "What is the weather today?", "asdf qwerty"])
