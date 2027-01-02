@@ -1,5 +1,6 @@
 """Accounts and sessions."""
 
+import logging
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -7,7 +8,8 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import AuditLog, User, UserSession
+from app.models import AuditLog, Dataset, User, UserSession
+from app.storage import files
 from app.security.passwords import (
     DUMMY_HASH,
     hash_password,
@@ -15,6 +17,9 @@ from app.security.passwords import (
     new_session_token,
     verify_password,
 )
+
+
+logger = logging.getLogger("agentiq.auth")
 
 
 class EmailTaken(Exception):
@@ -74,3 +79,32 @@ def find_session(db: Session, user_id: uuid.UUID, session_id: uuid.UUID) -> User
     return db.scalar(
         select(UserSession).where(UserSession.id == session_id, UserSession.user_id == user_id)
     )
+
+
+def change_password(db: Session, user: User, new_password: str, keep: UserSession) -> None:
+    """Save the new password and sign out every other device. The caller commits."""
+    user.password_hash = hash_password(new_password)
+    db.execute(
+        delete(UserSession).where(UserSession.user_id == user.id, UserSession.id != keep.id)
+    )
+
+
+def delete_account(db: Session, user: User) -> None:
+    """Remove the user and everything they own. Commits."""
+    paths = [
+        files.stored_path(user.id, dataset_id, file_type)
+        for dataset_id, file_type in db.execute(
+            select(Dataset.id, Dataset.file_type).where(Dataset.user_id == user.id)
+        )
+    ]
+    # The database removes sessions, datasets, documents, questions and models with the user.
+    db.delete(user)
+    db.commit()
+    # After the commit, so a failed delete never leaves a record without its file.
+    try:
+        for path in paths:
+            path.unlink(missing_ok=True)
+        if paths and not any(paths[0].parent.iterdir()):
+            paths[0].parent.rmdir()
+    except OSError:
+        logger.exception("Could not remove all files of a deleted account")

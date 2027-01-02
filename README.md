@@ -3,11 +3,11 @@
 **Multi-Agent Autonomous Data Analysis and Decision Engine**
 *Think Beyond Data. Decide with Intelligence.*
 
-Status: **Phases 1 to 6, 8 and 9** are in place: accounts, CSV/Excel upload, data quality checks,
+Status: **Phases 1 to 6 and 8 to 10** are in place: accounts, CSV/Excel upload, data quality checks,
 analysis tools with charts, prediction, forecasting, what-ifs, recommendations, document search,
 and a LangGraph team of eight agents that answers typed questions. With a Gemini key, Gemini can
-read the question and summarise the results; without one, fixed rules read it. Reports are not
-built yet. See [docs/plan.md](docs/plan.md).
+read the question and summarise the results; without one, fixed rules read it. There is also a
+dashboard, an agent monitor with live progress, and settings. Reports are not built yet. See [docs/plan.md](docs/plan.md).
 
 ## Run on Windows
 
@@ -132,6 +132,12 @@ Only the agents a question needs do any work. It understands column names and wo
 "why", "top", "trend", "unusual", "forecast", "what if ... 10%" and "recommend".
 [How it works](docs/phase-6-explained.md).
 
+## Dashboard, agents and settings
+
+The **Dashboard** counts what you have. **Agents** shows what each one has done, and **Ask** shows
+them working while a question runs. **Settings** changes your name and password, signs out other
+devices and can delete your account with all its data. [How it works](docs/phase-10-explained.md).
+
 ## Predict
 
 Open **Predict** and pick a dataset.
@@ -189,6 +195,9 @@ Interactive documentation is at http://localhost:8000/docs.
 | `POST /api/auth/login` | Sign in | No |
 | `POST /api/auth/logout` | End this session | Yes |
 | `GET /api/auth/me` | Current user | Yes |
+| `PATCH /api/auth/me` | Change your name (`full_name`) | Yes |
+| `POST /api/auth/password` | Change password (`current_password`, `new_password`) | Yes |
+| `POST /api/auth/delete-account` | Delete your account and data (`password`) | Yes |
 | `GET /api/auth/sessions` | Your active sessions | Yes |
 | `DELETE /api/auth/sessions/{id}` | End one of your sessions | Yes |
 | `POST /api/datasets/upload` | Upload a file (form fields `file`, `header`) | Yes |
@@ -207,13 +216,16 @@ Interactive documentation is at http://localhost:8000/docs.
 | `GET /api/predictions/models` | Your saved models (`dataset_id`, `page`, `page_size`) | Yes |
 | `GET /api/predictions/models/{id}/evaluation` | One saved result with every score | Yes |
 | `GET /api/agents` | The ten agents and which are built | Yes |
+| `GET /api/agents/status` | Each agent with your counts and its latest steps | Yes |
 | `GET /api/agents/llm` | Whether Gemini is set up (never the key) | Yes |
 | `GET /api/agents/suggestions` | Example questions for a dataset (`dataset_id`, `sheet`) | Yes |
 | `POST /api/agents/execute` | Ask a question (`dataset_id`, `sheet`, `question`, `use_gemini`) | Yes |
+| `POST /api/agents/execute/stream` | The same, with live progress (Server-Sent Events) | Yes |
 | `GET /api/agents/executions` | Your earlier questions (`dataset_id`, `page`, `page_size`) | Yes |
 | `GET /api/agents/executions/{id}` | One answer with its agent steps | Yes |
 | `GET /api/documents` | Your documents | Yes |
 | `POST /api/documents/upload` | Upload a document (form fields `file`, `use_gemini`) | Yes |
 | `POST /api/documents/search` | Find passages (`query`, `use_gemini`) | Yes |
 | `DELETE /api/documents/{id}` | Delete a document | Yes |
+| `GET /api/dashboard` | Your totals and recent activity (`utc_offset` in minutes) | Yes |
 | `GET /health`, `GET /ready` | Process and database status | No |

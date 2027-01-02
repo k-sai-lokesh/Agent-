@@ -1,12 +1,21 @@
-"""Registration, login, logout and session management."""
+"""Registration, login, sessions, and changes to one's own account."""
 
 import uuid
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
 
 from app.core.config import get_settings
-from app.schemas.auth import Credentials, RegisterRequest, SessionResponse, UserResponse
+from app.schemas.auth import (
+    Credentials,
+    PasswordChange,
+    PasswordConfirmation,
+    ProfileUpdate,
+    RegisterRequest,
+    SessionResponse,
+    UserResponse,
+)
 from app.security.dependencies import SESSION_COOKIE, CurrentSession, CurrentUser, Db
+from app.security.passwords import verify_password
 from app.security.rate_limit import RateLimiter, ip_limiter, login_limiter, register_limiter
 from app.services import auth
 
@@ -85,6 +94,55 @@ def logout(current: CurrentSession, request: Request, response: Response, db: Db
 @router.get("/me", response_model=UserResponse)
 def me(user: CurrentUser) -> UserResponse:
     return UserResponse.model_validate(user)
+
+
+def confirm_password(db: Db, user_id: uuid.UUID, password_hash: str, password: str, ip: str) -> None:
+    """A signed-in browser is not enough to change who can get in."""
+    key = f"confirm:{user_id}"
+    enforce(login_limiter, key)
+    if not verify_password(password_hash, password):
+        auth.audit(db, "password_check_failed", ip, user_id)
+        db.commit()
+        # 403, not 401: they are still signed in.
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Your current password is wrong")
+    login_limiter.forget(key)
+
+
+@router.patch("/me", response_model=UserResponse)
+def update_profile(
+    body: ProfileUpdate, user: CurrentUser, request: Request, db: Db
+) -> UserResponse:
+    user.full_name = body.full_name
+    auth.audit(db, "profile_updated", client_ip(request), user.id)
+    db.commit()
+    return UserResponse.model_validate(user)
+
+
+@router.post("/password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password(
+    body: PasswordChange, current: CurrentSession, request: Request, db: Db
+) -> None:
+    user, session = current
+    ip = client_ip(request)
+    confirm_password(db, user.id, user.password_hash, body.current_password, ip)
+    auth.change_password(db, user, body.new_password, keep=session)
+    auth.audit(db, "password_changed", ip, user.id)
+    db.commit()
+
+
+@router.post("/delete-account", status_code=status.HTTP_204_NO_CONTENT)
+def delete_account(
+    body: PasswordConfirmation,
+    user: CurrentUser,
+    request: Request,
+    response: Response,
+    db: Db,
+) -> None:
+    ip = client_ip(request)
+    confirm_password(db, user.id, user.password_hash, body.password, ip)
+    auth.audit(db, "account_deleted", ip)
+    auth.delete_account(db, user)
+    response.delete_cookie(SESSION_COOKIE)
 
 
 @router.get("/sessions", response_model=list[SessionResponse])

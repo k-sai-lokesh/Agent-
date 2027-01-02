@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
+import LiveRun, { useLiveRun } from "../agents/LiveRun";
 import RunView, { statusText } from "../agents/RunView";
 import Panel from "../components/visual/Panel";
 import { DatasetPicker, SheetPicker } from "../datasets/DatasetPicker";
@@ -25,9 +26,12 @@ function Problem({ error }: { error: unknown }) {
 
 function Conversation({ datasetId }: { datasetId: string }) {
   const client = useQueryClient();
-  const [sheet, setSheet] = useState(0);
+  // A link from the Agents page or the dashboard can point at a saved run.
+  const [search] = useSearchParams();
+  const [sheet, setSheet] = useState(() => Number(search.get("sheet")) || 0);
   const [question, setQuestion] = useState("");
-  const [openId, setOpenId] = useState<string>();
+  const [openId, setOpenId] = useState(() => search.get("run") ?? undefined);
+  const live = useLiveRun();
   const gemini = useGeminiChoice();
   const agents = useQuery({ queryKey: ["agents"], queryFn: listAgents });
   const suggestions = useQuery({
@@ -45,7 +49,11 @@ function Conversation({ datasetId }: { datasetId: string }) {
     staleTime: Infinity, // a saved answer never changes
   });
   const ask = useMutation({
-    mutationFn: askQuestion,
+    mutationFn: (request: Parameters<typeof askQuestion>[0]) =>
+      askQuestion(request, live.receive),
+    onMutate: live.reset,
+    // The run may have been saved even though the connection dropped.
+    onError: () => client.invalidateQueries({ queryKey: ["executions", "list", datasetId] }),
     onSuccess: async (run) => {
       client.setQueryData(["executions", run.id], run);
       setOpenId(run.id);
@@ -126,6 +134,7 @@ function Conversation({ datasetId }: { datasetId: string }) {
         )}
       </Panel>
 
+      {ask.isPending && <LiveRun run={live.run} agents={agents.data ?? []} />}
       {ask.isError && <Problem error={ask.error} />}
       {open.isError && <Problem error={open.error} />}
       {open.data && <RunView run={open.data} agents={agents.data ?? []} />}

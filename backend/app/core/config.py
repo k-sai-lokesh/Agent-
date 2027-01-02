@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ROOT_ENV_FILE, extra="ignore", env_ignore_empty=True)
 
     app_name: str = "AgentIQ"
-    app_version: str = "0.8.0"
+    app_version: str = "0.9.0"
     log_level: str = "INFO"
     database_url: str = "postgresql+psycopg://agentiq:agentiq@localhost:5432/agentiq"
     frontend_url: str = "http://localhost:5173"

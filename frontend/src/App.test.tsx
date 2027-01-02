@@ -6,9 +6,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import * as agentService from "./services/agents";
 import * as api from "./services/api";
+import * as dashboard from "./services/dashboard";
 import * as datasets from "./services/datasets";
 
 vi.mock("./services/api");
+vi.mock("./services/dashboard");
 vi.mock("./services/datasets");
 vi.mock("./services/agents");
 
@@ -57,6 +59,26 @@ beforeEach(() => {
   vi.mocked(api.listSessions).mockResolvedValue([
     { id: "s1", created_at: asha.created_at, expires_at: asha.created_at, current: true },
   ]);
+  vi.mocked(dashboard.getDashboard).mockResolvedValue({
+    totals: { datasets: 2, rows: 1500, questions: 3, models: 1, documents: 0 },
+    quality: { average: 91.5, checked: 2, lowest: [{ dataset_id: "d1", name: "sales.csv", score: 85 }] },
+    activity: [
+      {
+        kind: "question",
+        title: "Rank region by revenue",
+        detail: "completed",
+        at: asha.created_at,
+        dataset_id: "d1",
+        sheet: 0,
+        run_id: "r1",
+      },
+    ],
+    usage: [
+      { date: "2027-01-01", questions: 1 },
+      { date: "2027-01-02", questions: 2 },
+    ],
+    outcomes: { completed: 3 },
+  });
 });
 
 describe("authentication", () => {
@@ -137,8 +159,13 @@ describe("landing page and dashboard", () => {
   it("shows only true figures on the dashboard", async () => {
     vi.mocked(api.getCurrentUser).mockResolvedValue(asha);
     renderAt("/dashboard");
-    expect(await screen.findByText(/this device/)).toBeInTheDocument();
     expect(await screen.findByRole("img", { name: "1 of 2 agents ready" })).toBeInTheDocument();
+    expect(await screen.findByText("1,500")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Rank region by revenue" })).toHaveAttribute(
+      "href",
+      "/ask/d1?run=r1&sheet=0",
+    );
+    expect(screen.getByText(/3 answered/)).toBeInTheDocument();
   });
 
   it("switches theme and remembers it", async () => {

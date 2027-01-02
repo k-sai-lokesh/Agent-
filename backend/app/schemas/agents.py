@@ -80,6 +80,24 @@ class Step(BaseModel):
     error: str | None = None
 
 
+class RecentStep(Step):
+    request_id: uuid.UUID
+    dataset_id: uuid.UUID
+    sheet: int
+    question: str
+
+
+class AgentStatus(AgentInfo):
+    """What an agent has actually done for this user."""
+
+    completed: int = 0
+    failed: int = 0
+    skipped: int = 0
+    average_ms: float | None = None  # of the steps it ran
+    last_run_at: UtcDatetime | None = None
+    recent: list[RecentStep] = []
+
+
 class TaskResult(BaseModel):
     agent: AgentName
     task: str

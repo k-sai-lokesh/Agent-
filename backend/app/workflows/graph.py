@@ -7,6 +7,7 @@ supervisor  -> descriptive, diagnostic, predictive, research (only those planned
 """
 
 import uuid
+from collections.abc import Callable
 from functools import lru_cache
 
 from langgraph.graph import END, START, StateGraph
@@ -54,6 +55,7 @@ def build():
 def run(
     context: Context, dataset_id: uuid.UUID, sheet: int, question: str,
     warnings: list[str] | None = None,
+    on_event: Callable[[str, dict], None] | None = None,
 ) -> AgentState:
     state: AgentState = {
         "execution_id": str(uuid.uuid4()),
@@ -68,4 +70,28 @@ def run(
     # LangSmith would send the state, which holds results from your data, to a hosted
     # service if a tracing variable happened to be set. Keep it on this machine.
     with tracing_context(enabled=False):
-        return build().invoke(state, {"recursion_limit": RECURSION_LIMIT}, context=context)
+        config = {"recursion_limit": RECURSION_LIMIT}
+        if not on_event:
+            return build().invoke(state, config, context=context)
+        final = state
+        for mode, item in build().stream(
+            state, config, context=context, stream_mode=["tasks", "values"]
+        ):
+            if mode == "values":
+                final = item
+            else:
+                _report(item, on_event)
+        return final
+
+
+def _report(task: dict, on_event: Callable[[str, dict], None]) -> None:
+    """Pass on what LangGraph says about one node: that it started, or what it recorded."""
+    if "result" in task:
+        for recorded in (task["result"] or {}).get("execution_trace", []):
+            on_event("step", recorded)
+        return
+    node = task["name"]
+    # The prescriptive node is passed through even with nothing to do. Do not announce that.
+    if node in supervisor.ANALYSTS and node not in task["input"]["selected_agents"]:
+        return
+    on_event("working", {"agent": "supervisor" if node == "review" else node})

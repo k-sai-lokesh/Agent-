@@ -2,6 +2,7 @@
 
 import time
 import uuid
+from collections.abc import Callable
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -19,7 +20,12 @@ from app.schemas.agents import (
 from app.workflows import graph
 
 
-def execute(db: Session, user_id: uuid.UUID, request: ExecutionRequest) -> AnalysisRequest:
+def execute(
+    db: Session,
+    user_id: uuid.UUID,
+    request: ExecutionRequest,
+    on_event: Callable[[str, dict], None] | None = None,
+) -> AnalysisRequest:
     """The caller commits. Ownership is checked by the graph's first agent."""
     started = time.perf_counter()
     llm = gemini.configured() if request.use_gemini else None
@@ -28,7 +34,7 @@ def execute(db: Session, user_id: uuid.UUID, request: ExecutionRequest) -> Analy
         warnings.append("Gemini is not set up on this server, so the built-in rules were used.")
     state = graph.run(
         Context(db, user_id, llm=llm), request.dataset_id, request.sheet, request.question,
-        warnings,
+        warnings, on_event,
     )
     record = AnalysisRequest(
         id=uuid.UUID(state["execution_id"]),

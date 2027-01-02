@@ -15,8 +15,8 @@ Each phase adds its own screen as it goes, so there is always something to show.
 | 7 | Descriptive and diagnostic agents, analytics workspace | Mostly done in 6 |
 | 8 | Predictive and prescriptive agents, what-if, Predict page | Done |
 | 9 | Gemini planning, document search (RAG) | Done (not yet run against Google itself) |
-| 10 | Dashboard, agent monitor, settings | Next |
-| 11 | Charts, PDF and Excel reports | |
+| 10 | Dashboard, agent monitor, live progress, settings | Done |
+| 11 | Charts, PDF and Excel reports | Next |
 | 12 | Security review, end-to-end tests, free deployment | |
 
 ## Decisions
@@ -38,8 +38,8 @@ Each phase adds its own screen as it goes, so there is always something to show.
 - **Phase 6 took in most of Phase 7.** Routing needs real agents to route to, so the
   descriptive and diagnostic agents and the question screen were built together. What is left of
   Phase 7 (KPI cards, deeper investigation) moves to Phases 10 and 11.
-- **Live progress moved to Phase 10.** A run takes well under a second on the sample data, so the
-  steps are returned with the answer. Server-Sent Events come with the agent monitor.
+- **Live progress** uses Server-Sent Events from `/api/agents/execute/stream`. A run takes well
+  under a second on the sample data, so it is mainly visible on large files or with Gemini.
 - **No graph checkpoints yet.** Runs are short and never pause, so each finished run is saved to
   the database instead.
 - **One analytics endpoint:** `/api/analytics/run` takes a tool name, in place of separate
@@ -51,5 +51,5 @@ Each phase adds its own screen as it goes, so there is always something to show.
 
 ## If time runs short
 
-Cut in this order: multi-dataset joins, settings page.
+Cut multi-dataset joins first.
 Login, upload, data quality, questions and prediction stay.

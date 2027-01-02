@@ -27,6 +27,25 @@ export interface Step {
   error: string | null;
 }
 
+export interface RecentStep extends Step {
+  request_id: string;
+  dataset_id: string;
+  sheet: number;
+  question: string;
+}
+
+export interface AgentStatus extends AgentInfo {
+  completed: number;
+  failed: number;
+  skipped: number;
+  average_ms: number | null;
+  last_run_at: string | null;
+  recent: RecentStep[];
+}
+
+/** What is known about a run that has not finished. */
+export type Progress = { type: "working"; agent: string } | { type: "step"; step: Step };
+
 export interface ExecutionSummary {
   id: string;
   dataset_id: string;

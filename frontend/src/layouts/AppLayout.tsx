@@ -11,6 +11,8 @@ const links = [
   { to: "/analyze", label: "Analyze" },
   { to: "/predict", label: "Predict" },
   { to: "/documents", label: "Documents" },
+  { to: "/agents", label: "Agents" },
+  { to: "/settings", label: "Settings" },
 ];
 
 /** Header and navigation shared by the signed-in pages. */

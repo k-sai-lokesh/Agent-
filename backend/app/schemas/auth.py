@@ -14,8 +14,7 @@ class Credentials(BaseModel):
         return value.lower()
 
 
-class RegisterRequest(Credentials):
-    password: str = Field(min_length=10, max_length=128)
+class ProfileUpdate(BaseModel):
     full_name: str = Field(min_length=1, max_length=100)
 
     @field_validator("full_name")
@@ -24,6 +23,19 @@ class RegisterRequest(Credentials):
         if not value.strip():
             raise ValueError("Name cannot be blank")
         return value.strip()
+
+
+class RegisterRequest(ProfileUpdate, Credentials):
+    password: str = Field(min_length=10, max_length=128)
+
+
+class PasswordConfirmation(BaseModel):
+    password: str = Field(min_length=1, max_length=128)
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=10, max_length=128)
 
 
 class UserResponse(BaseModel):

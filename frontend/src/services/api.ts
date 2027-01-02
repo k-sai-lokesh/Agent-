@@ -1,6 +1,7 @@
 import axios from "axios";
 import type { LoginData, RegisterData, Session, User } from "../types/auth";
 import type { Health, Readiness } from "../types/health";
+import { ServerError } from "./stream";
 
 // Empty base URL = same origin (Vite proxy in development, Nginx in Docker).
 export const api = axios.create({ baseURL: import.meta.env.VITE_API_URL ?? "", timeout: 10_000 });
@@ -57,6 +58,10 @@ function serverDidNotAnswer(status: number | undefined): boolean {
 }
 
 export function errorMessage(error: unknown): string {
+  if (error instanceof ServerError) {
+    if (error.detail) return error.detail;
+    if (serverDidNotAnswer(error.status || undefined)) return UNREACHABLE;
+  }
   if (axios.isAxiosError(error)) {
     const detail: unknown = error.response?.data?.detail;
     if (typeof detail === "string") return detail;
@@ -86,4 +91,23 @@ export function errorDetails(error: unknown): string {
     );
   }
   return lines.join("\n");
+}
+
+export async function updateProfile(full_name: string): Promise<User> {
+  return (await api.patch<User>("/api/auth/me", { full_name })).data;
+}
+
+export async function changePassword(data: {
+  current_password: string;
+  new_password: string;
+}): Promise<void> {
+  await api.post("/api/auth/password", data);
+}
+
+export async function revokeSession(id: string): Promise<void> {
+  await api.delete(`/api/auth/sessions/${id}`);
+}
+
+export async function deleteAccount(password: string): Promise<void> {
+  await api.post("/api/auth/delete-account", { password });
 }

@@ -13,6 +13,8 @@ const AnalyzePage = lazy(() => import("./pages/AnalyzePage"));
 const AskPage = lazy(() => import("./pages/AskPage"));
 const PredictPage = lazy(() => import("./pages/PredictPage"));
 const DocumentsPage = lazy(() => import("./pages/DocumentsPage"));
+const AgentsPage = lazy(() => import("./pages/AgentsPage"));
+const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 
 export default function App() {
   return (
@@ -30,6 +32,8 @@ export default function App() {
               <Route path="/analyze/:datasetId?" element={<AnalyzePage />} />
               <Route path="/predict/:datasetId?" element={<PredictPage />} />
               <Route path="/documents" element={<DocumentsPage />} />
+              <Route path="/agents" element={<AgentsPage />} />
+              <Route path="/settings" element={<SettingsPage />} />
             </Route>
           </Route>
           <Route element={<AuthGate signedIn={false} />}>

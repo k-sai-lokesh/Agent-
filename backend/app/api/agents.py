@@ -4,15 +4,23 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
+from fastapi.responses import StreamingResponse
 
 from app.agents import planner
 from app.agents.catalog import agents
 from app.api.auth import client_ip, enforce
 from app.llm import gemini
-from app.schemas.agents import AgentInfo, Execution, ExecutionPage, ExecutionRequest, LlmInfo
+from app.schemas.agents import (
+    AgentInfo,
+    AgentStatus,
+    Execution,
+    ExecutionPage,
+    ExecutionRequest,
+    LlmInfo,
+)
 from app.security.dependencies import CurrentUser, Db
 from app.security.rate_limit import agent_limiter
-from app.services import dataset_loader, datasets, executions
+from app.services import dataset_loader, datasets, executions, live, monitor
 from app.services.auth import audit
 
 router = APIRouter(prefix="/api/agents", tags=["agents"])
@@ -21,6 +29,12 @@ router = APIRouter(prefix="/api/agents", tags=["agents"])
 @router.get("", response_model=list[AgentInfo])
 def list_agents(_: CurrentUser) -> list[AgentInfo]:
     return agents()
+
+
+@router.get("/status", response_model=list[AgentStatus])
+def agent_status(user: CurrentUser, db: Db) -> list[AgentStatus]:
+    """Every agent with what it has done for you."""
+    return monitor.agent_status(db, user.id)
 
 
 @router.get("/llm", response_model=LlmInfo)
@@ -56,6 +70,29 @@ def execute(body: ExecutionRequest, user: CurrentUser, request: Request, db: Db)
     audit(db, "agent_run", client_ip(request), user_id)
     db.commit()
     return executions.detail(record)
+
+
+@router.post("/execute/stream", response_class=StreamingResponse)
+def execute_live(
+    body: ExecutionRequest, user: CurrentUser, request: Request, db: Db
+) -> StreamingResponse:
+    """The same run as /execute, reported as it happens (Server-Sent Events).
+
+    Events: `working` (an agent started), `step` (what it did), then `done` with the saved
+    run, or `error`.
+    """
+    enforce(agent_limiter, str(user.id))
+    user_id = user.id
+    # Refuse here, while a proper status code can still be sent.
+    if not datasets.find(db, user_id, body.dataset_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Dataset not found")
+    db.close()  # the run opens its own connection
+    return StreamingResponse(
+        live.events(user_id, client_ip(request), body),
+        media_type="text/event-stream",
+        # X-Accel-Buffering stops Nginx from holding the events back until the end.
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.get("/executions", response_model=ExecutionPage)

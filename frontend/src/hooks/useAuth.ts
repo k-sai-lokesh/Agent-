@@ -27,6 +27,19 @@ export function useRegister() {
   return useMutation({ mutationFn: api.register, onSuccess: switchUser });
 }
 
+export function useUpdateProfile() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: api.updateProfile,
+    onSuccess: (user) => client.setQueryData(ME, user),
+  });
+}
+
+export function useDeleteAccount() {
+  const switchUser = useSwitchUser();
+  return useMutation({ mutationFn: api.deleteAccount, onSuccess: () => switchUser(null) });
+}
+
 export function useLogout() {
   const switchUser = useSwitchUser();
   return useMutation({ mutationFn: api.logout, onSuccess: () => switchUser(null) });
