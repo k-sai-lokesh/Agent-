@@ -61,8 +61,8 @@ TOOLS: dict[str, Tool] = {
 CHOICE_LABELS = {**AGGREGATES, "highest": "Highest", "lowest": "Lowest"}
 
 
-def _fields(model: type[Params]) -> list[FieldInfo]:
-    fields = []
+def fields(model: type[Params]) -> list[FieldInfo]:
+    found = []
     for name, field in model.model_fields.items():
         extra = field.json_schema_extra if isinstance(field.json_schema_extra, dict) else {}
         options = get_args(field.annotation) if get_origin(field.annotation) else ()
@@ -74,7 +74,7 @@ def _fields(model: type[Params]) -> list[FieldInfo]:
         else:
             kind = "flag" if field.annotation is bool else "number"
         labels = extra.get("labels") or [CHOICE_LABELS.get(v, v.title()) for v in values]
-        fields.append(
+        found.append(
             FieldInfo(
                 name=name,
                 label=field.title or name,
@@ -87,7 +87,7 @@ def _fields(model: type[Params]) -> list[FieldInfo]:
                 required=field.is_required(),
             )
         )
-    return fields
+    return found
 
 
 def describe() -> list[ToolInfo]:
@@ -97,7 +97,7 @@ def describe() -> list[ToolInfo]:
             title=t.title,
             description=t.description,
             level=t.level,
-            fields=_fields(t.params),
+            fields=fields(t.params),
         )
         for t in TOOLS.values()
     ]

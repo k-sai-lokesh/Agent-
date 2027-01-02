@@ -14,8 +14,8 @@ Each phase adds its own screen as it goes, so there is always something to show.
 | 6 | LangGraph state, supervisor, routing, execution trace, Ask page | Done |
 | 7 | Descriptive and diagnostic agents, analytics workspace | Mostly done in 6 |
 | 8 | Predictive and prescriptive agents, what-if, Predict page | Done |
-| 9 | Gemini planning, document search (RAG) | Next |
-| 10 | Dashboard, agent monitor, settings | |
+| 9 | Gemini planning, document search (RAG) | Done (not yet run against Google itself) |
+| 10 | Dashboard, agent monitor, settings | Next |
 | 11 | Charts, PDF and Excel reports | |
 | 12 | Security review, end-to-end tests, free deployment | |
 
@@ -25,8 +25,10 @@ Each phase adds its own screen as it goes, so there is always something to show.
   switch. Motion stops when the system asks for reduced motion. Charts that only decorate are
   labelled; charts showing real results will not scroll or move their values.
 
-- **LLM:** Gemini first, behind a provider interface. A rule-based mode works without a key,
-  and the UI will say which mode ran.
+- **LLM:** Gemini only, called over REST. A rule-based mode works without a key, and the UI
+  says which one read the question.
+- **Document search:** passages and their vectors are kept in PostgreSQL and compared with NumPy.
+  pgvector or ChromaDB can replace this if documents grow.
 - **Live agent updates:** Server-Sent Events. Updates only flow from server to browser,
   so WebSockets are not needed.
 - **Demo data:** sales/retail, customer churn and finance, plus any CSV or Excel file.
@@ -49,5 +51,5 @@ Each phase adds its own screen as it goes, so there is always something to show.
 
 ## If time runs short
 
-Cut in this order: document search, multi-dataset joins, what-if controls.
+Cut in this order: multi-dataset joins, settings page.
 Login, upload, data quality, questions and prediction stay.

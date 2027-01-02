@@ -12,7 +12,7 @@ _AGENTS: list[tuple[AgentName, str, str, bool, int]] = [
     ("diagnostic", "Diagnostic analyst", "Looks into why it happened.", True, 6),
     ("predictive", "Predictive analyst", "Forecasts and predicts with tested models.", True, 8),
     ("prescriptive", "Prescriptive analyst", "Recommends actions and runs what-ifs.", True, 8),
-    ("research", "Research", "Finds supporting passages in your documents.", False, 9),
+    ("research", "Research", "Finds supporting passages in your documents.", True, 9),
     ("visualization", "Visualization", "Chooses and builds charts for a report.", False, 11),
     ("report", "Report writer", "Creates PDF and Excel reports.", False, 11),
 ]

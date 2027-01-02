@@ -20,12 +20,24 @@ AgentName = Literal[
     "report",
     "research",
 ]
-# How the question was read. "gemini" is added in Phase 9.
-Mode = Literal["rules"]
+# Who read the question.
+Mode = Literal["rules", "gemini"]
 # The database hands times back in its own zone; the API always speaks UTC.
 UtcDatetime = Annotated[datetime, AfterValidator(lambda t: t.astimezone(timezone.utc))]
 StepStatus = Literal["completed", "failed", "skipped"]
 RunStatus = Literal["completed", "partial", "failed", "unclear", "not_available"]
+
+
+def tidy_text(value: Any) -> Any:
+    if not isinstance(value, str):
+        return value
+    # Control characters (including NUL, which the database refuses) become spaces.
+    return " ".join("".join(c if c.isprintable() else " " for c in value).split())
+
+
+class LlmInfo(BaseModel):
+    available: bool
+    model: str | None = None
 
 
 class AgentInfo(BaseModel):
@@ -78,14 +90,12 @@ class ExecutionRequest(BaseModel):
     dataset_id: uuid.UUID
     sheet: int = Field(0, ge=0)
     question: str = Field(min_length=3, max_length=500)
+    use_gemini: bool = False  # sending anything to Google is opted into per question
 
     @field_validator("question", mode="before")
     @classmethod
     def tidy(cls, value: Any) -> Any:
-        if not isinstance(value, str):
-            return value
-        # Control characters (including NUL, which the database refuses) become spaces.
-        return " ".join("".join(c if c.isprintable() else " " for c in value).split())
+        return tidy_text(value)
 
 
 class ExecutionSummary(BaseModel):
@@ -101,6 +111,7 @@ class ExecutionSummary(BaseModel):
 class Execution(ExecutionSummary):
     mode: Mode
     answer: list[str]
+    narrative: str | None = None  # Gemini's summary, shown beside the computed answer
     plan: Plan
     steps: list[Step]
     results: list[TaskResult]

@@ -1,7 +1,7 @@
 """The LangGraph workflow.
 
 START -> data_engineer -> data_quality -> supervisor
-supervisor  -> descriptive, diagnostic, predictive (only those planned, side by side)
+supervisor  -> descriptive, diagnostic, predictive, research (only those planned, side by side)
             -> prescriptive -> review -> END
 (the supervisor goes straight to prescriptive or review when nothing else is needed)
 """
@@ -14,7 +14,7 @@ from langgraph.types import RetryPolicy
 from langsmith import tracing_context
 from sqlalchemy.exc import OperationalError
 
-from app.agents import analysts, data, supervisor
+from app.agents import analysts, data, research, supervisor
 from app.agents.base import Context
 from app.workflows.state import AgentState
 
@@ -36,6 +36,7 @@ def build():
     graph.add_node("descriptive", analysts.descriptive)
     graph.add_node("diagnostic", analysts.diagnostic)
     graph.add_node("predictive", analysts.predictive)
+    graph.add_node("research", research.research)
     graph.add_node("prescriptive", analysts.prescriptive)
     graph.add_node("review", supervisor.review)
 
@@ -50,7 +51,10 @@ def build():
     return graph.compile()
 
 
-def run(context: Context, dataset_id: uuid.UUID, sheet: int, question: str) -> AgentState:
+def run(
+    context: Context, dataset_id: uuid.UUID, sheet: int, question: str,
+    warnings: list[str] | None = None,
+) -> AgentState:
     state: AgentState = {
         "execution_id": str(uuid.uuid4()),
         "user_id": str(context.user_id),
@@ -59,7 +63,7 @@ def run(context: Context, dataset_id: uuid.UUID, sheet: int, question: str) -> A
         "user_question": question,
         "execution_mode": "rules",
         "execution_trace": [],
-        "warnings": [],
+        "warnings": warnings or [],
     }
     # LangSmith would send the state, which holds results from your data, to a hosted
     # service if a tracing variable happened to be set. Keep it on this machine.

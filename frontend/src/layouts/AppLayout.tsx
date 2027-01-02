@@ -10,6 +10,7 @@ const links = [
   { to: "/ask", label: "Ask" },
   { to: "/analyze", label: "Analyze" },
   { to: "/predict", label: "Predict" },
+  { to: "/documents", label: "Documents" },
 ];
 
 /** Header and navigation shared by the signed-in pages. */

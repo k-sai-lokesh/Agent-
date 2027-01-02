@@ -1,8 +1,12 @@
-import type { AgentInfo, Execution, ExecutionPage } from "../types/agents";
+import type { AgentInfo, Execution, ExecutionPage, LlmInfo } from "../types/agents";
 import { api } from "./api";
 
 export async function listAgents(): Promise<AgentInfo[]> {
   return (await api.get<AgentInfo[]>("/api/agents")).data;
+}
+
+export async function getLlm(): Promise<LlmInfo> {
+  return (await api.get<LlmInfo>("/api/agents/llm")).data;
 }
 
 export async function getSuggestions(datasetId: string, sheet: number): Promise<string[]> {
@@ -14,6 +18,7 @@ export async function askQuestion(request: {
   dataset_id: string;
   sheet: number;
   question: string;
+  use_gemini: boolean;
 }): Promise<Execution> {
   // A large file has to be read before it can be analysed.
   const response = await api.post<Execution>("/api/agents/execute", request, { timeout: 120_000 });

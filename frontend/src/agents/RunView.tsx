@@ -8,7 +8,7 @@ export const statusText: Record<RunStatus, string> = {
   partial: "Partly answered",
   failed: "Could not be answered",
   unclear: "Question not understood",
-  not_available: "Not built yet",
+  not_available: "Not available",
 };
 
 function List({ title, items }: { title: string; items: string[] }) {
@@ -30,7 +30,8 @@ export default function RunView({ run, agents }: { run: Execution; agents: Agent
     <>
       <Panel title="Answer">
         <p className="text-xs text-slate-500">
-          {statusText[run.status]} · “{run.question}”
+          {statusText[run.status]} · question read by{" "}
+          {run.mode === "gemini" ? "Gemini" : "the built-in rules"} · “{run.question}”
         </p>
         <ul className="mt-2 space-y-1">
           {run.answer.map((line, index) => (
@@ -40,6 +41,16 @@ export default function RunView({ run, agents }: { run: Execution; agents: Agent
         <List title="Choices made for you" items={run.plan.assumptions} />
         <List title="Keep in mind" items={[...run.plan.notes, ...run.warnings]} />
       </Panel>
+
+      {run.narrative && (
+        <Panel title="Summary written by Gemini">
+          <p>{run.narrative}</p>
+          <p className="mt-2 text-xs text-slate-500">
+            Its figures were checked against the results. The wording was not, so rely on the
+            answer above.
+          </p>
+        </Panel>
+      )}
 
       <Panel title="How it was worked out">
         <AgentSteps steps={run.steps} agents={agents} />

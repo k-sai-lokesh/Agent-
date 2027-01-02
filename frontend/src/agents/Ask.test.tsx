@@ -79,6 +79,8 @@ beforeEach(() => {
   vi.mocked(agents.getSuggestions).mockResolvedValue(["Rank region by revenue"]);
   vi.mocked(agents.listExecutions).mockResolvedValue({ items: [], total: 0, page: 1, page_size: 10 });
   vi.mocked(agents.askQuestion).mockResolvedValue(run);
+  vi.mocked(agents.getLlm).mockResolvedValue({ available: false, model: null });
+  localStorage.clear();
 });
 
 describe("ask page", () => {
@@ -94,6 +96,7 @@ describe("ask page", () => {
       dataset_id: "d1",
       sheet: 0,
       question: "Predict sales",
+      use_gemini: false,
     });
     expect(await screen.findByText(/not built yet \(Phase 8\)/)).toBeInTheDocument();
     expect(screen.getByText("I read 'sales' as the column 'revenue'.")).toBeInTheDocument();
@@ -103,6 +106,29 @@ describe("ask page", () => {
     expect(steps[0]).toHaveTextContent("after 2 attempts");
     expect(steps[1]).toHaveTextContent("skipped");
     expect(steps[2]).toHaveTextContent("No date column.");
+  });
+
+  it("offers Gemini when the server has a key, says what is sent, and can be switched off", async () => {
+    vi.mocked(agents.getLlm).mockResolvedValue({ available: true, model: "gemini-x" });
+    vi.mocked(agents.askQuestion).mockResolvedValue({
+      ...run,
+      mode: "gemini",
+      narrative: "North leads.",
+    });
+    const user = renderAt("/ask/d1");
+    const box = await screen.findByRole("checkbox", { name: /Use Gemini \(gemini-x\)/ });
+    expect(box).toBeChecked();
+    expect(screen.getByText(/to Google/)).toHaveTextContent("never the rows themselves");
+
+    await user.click(await screen.findByRole("button", { name: "Rank region by revenue" }));
+    expect(vi.mocked(agents.askQuestion).mock.calls[0]![0].use_gemini).toBe(true);
+    expect(await screen.findByText("North leads.")).toBeInTheDocument();
+    expect(screen.getByText(/question read by Gemini/)).toBeInTheDocument();
+
+    await user.click(box);
+    await user.click(screen.getByRole("button", { name: "Ask" }));
+    expect(vi.mocked(agents.askQuestion).mock.calls[1]![0].use_gemini).toBe(false);
+    expect(screen.getByText(/no AI model is used/)).toBeInTheDocument();
   });
 
   it("asks an example question in one click", async () => {

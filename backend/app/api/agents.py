@@ -8,7 +8,8 @@ from fastapi import APIRouter, HTTPException, Query, Request, status
 from app.agents import planner
 from app.agents.catalog import agents
 from app.api.auth import client_ip, enforce
-from app.schemas.agents import AgentInfo, Execution, ExecutionPage, ExecutionRequest
+from app.llm import gemini
+from app.schemas.agents import AgentInfo, Execution, ExecutionPage, ExecutionRequest, LlmInfo
 from app.security.dependencies import CurrentUser, Db
 from app.security.rate_limit import agent_limiter
 from app.services import dataset_loader, datasets, executions
@@ -20,6 +21,13 @@ router = APIRouter(prefix="/api/agents", tags=["agents"])
 @router.get("", response_model=list[AgentInfo])
 def list_agents(_: CurrentUser) -> list[AgentInfo]:
     return agents()
+
+
+@router.get("/llm", response_model=LlmInfo)
+def llm_info(_: CurrentUser) -> LlmInfo:
+    """Whether Gemini is set up. The key itself is never sent to the browser."""
+    client = gemini.configured()
+    return LlmInfo(available=client is not None, model=client.model if client else None)
 
 
 @router.get("/suggestions", response_model=list[str])

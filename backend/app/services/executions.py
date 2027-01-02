@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.agents.base import Context
+from app.llm import gemini
 from app.models import AgentExecution, AnalysisRequest
 from app.schemas.agents import (
     Execution,
@@ -21,7 +22,14 @@ from app.workflows import graph
 def execute(db: Session, user_id: uuid.UUID, request: ExecutionRequest) -> AnalysisRequest:
     """The caller commits. Ownership is checked by the graph's first agent."""
     started = time.perf_counter()
-    state = graph.run(Context(db, user_id), request.dataset_id, request.sheet, request.question)
+    llm = gemini.configured() if request.use_gemini else None
+    warnings = []
+    if request.use_gemini and not llm:
+        warnings.append("Gemini is not set up on this server, so the built-in rules were used.")
+    state = graph.run(
+        Context(db, user_id, llm=llm), request.dataset_id, request.sheet, request.question,
+        warnings,
+    )
     record = AnalysisRequest(
         id=uuid.UUID(state["execution_id"]),
         user_id=user_id,
@@ -33,6 +41,7 @@ def execute(db: Session, user_id: uuid.UUID, request: ExecutionRequest) -> Analy
         duration_ms=round((time.perf_counter() - started) * 1000, 1),
         outcome={
             "answer": state["answer"],
+            "narrative": state["narrative"],
             "plan": state["analytical_plan"],
             "results": [
                 TaskResult.model_validate(r).model_dump(mode="json") for r in state["results"]

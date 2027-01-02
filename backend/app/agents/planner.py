@@ -16,6 +16,19 @@ MAX_FACTORS = 4
 MAX_TARGET_GROUPS = 10
 
 
+def research_task() -> Task:
+    return Task(
+        agent="research", tool="search_documents", title="Search your documents", params={},
+        reason="The question asks about something your documents may cover.",
+    )
+
+
+def report_unavailable(question: str) -> Unavailable | None:
+    if not re.search(r"\b(?:pdf|excel|export|download)\b", question.lower()):
+        return None
+    return Unavailable(agent="report", message="PDF and Excel reports are not built yet (Phase 11).")
+
+
 @dataclass(frozen=True)
 class Column:
     name: str
@@ -54,6 +67,11 @@ FALLING = (
 PERCENT = re.compile(r"([-+]?\d+(?:\.\d+)?)\s*(?:%|percent\b|pct\b)|\b(half|halve\w*|doubl\w*)\b")
 CLAUSE = re.compile(r"\band\b|\bif\b|\bthen\b|\bwhile\b|[,;?]")
 GROUPABLE = ("categorical", "boolean", "text")
+# Words that mean a question is about the user's documents.
+ABOUT_DOCUMENTS = (
+    r"documents?|polic(?:y|ies)|handbook|manual|guidelines?|procedures?|agreement|"
+    r"according to|defin(?:e|ed|es|ition)|what (?:does|do) [a-z0-9_ ]+ say"
+)
 
 
 def stem(word: str) -> str:
@@ -474,11 +492,15 @@ class _Reading:
             r"how (?:can|should|do) (?:we|i)|how to (?:increase|reduce|grow|decrease)"
         ) or (self.says("should") and not what_if)
         ahead = predict or prescribe or what_if
-        if self.says("pdf|excel|export|download"):
-            self.plan.unavailable.append(Unavailable(
-                agent="report",
-                message="PDF and Excel reports are not built yet (Phase 11).",
-            ))
+        report = report_unavailable(self.question)
+        if report:
+            self.plan.unavailable.append(report)
+
+        about_documents = self.says(ABOUT_DOCUMENTS)
+        # A question only about documents is not also an analysis of the table.
+        if about_documents and not self.named and not self.missing_metric:
+            self.plan.tasks.append(research_task())
+            return self.plan
 
         overview = self.says(r"overview|summar\w*|describ\w*|profile|report|analy[sz]e (?:this|the|my)")
         why = self.says(r"why|reasons?|causes?|caused")
@@ -594,6 +616,8 @@ class _Reading:
         if len(self.plan.tasks) > MAX_TASKS:
             self.plan.tasks = self.plan.tasks[:MAX_TASKS]
             self.note(f"Only the first {MAX_TASKS} analyses were run.")
+        if about_documents:
+            self.plan.tasks.append(research_task())
         if not self.plan.tasks:
             self.plan.assumptions = []  # nothing was run, so nothing was assumed
         return self.plan
@@ -692,6 +716,17 @@ class _Reading:
                 "compare_groups", {"group_by": group, "measure": measure},
                 reason or "Tests whether the groups really differ.",
             )
+
+
+def document_part(question: str, columns: list[Column], rows: int) -> str:
+    """The question without its clauses about columns, which would mislead a text search."""
+    kept = [
+        part.strip()
+        for part in CLAUSE.split(question.lower())
+        if re.search(rf"\b(?:{ABOUT_DOCUMENTS})\b", part)
+        or not match_columns(words(part), columns, rows)
+    ]
+    return " ".join(p for p in kept if p) or question
 
 
 def plan(question: str, columns: list[Column], rows: int) -> Plan:

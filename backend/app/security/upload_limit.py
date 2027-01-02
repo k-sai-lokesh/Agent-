@@ -6,12 +6,16 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.config import get_settings
 
-UPLOAD_PATH = "/api/datasets/upload"
+# Which settings value caps each upload address.
+UPLOAD_PATHS = {
+    "/api/datasets/upload": "max_upload_size",
+    "/api/documents/upload": "max_document_size",
+}
 FORM_OVERHEAD = 64 * 1024  # multipart boundaries and headers around the file
 
 
-def too_large_message() -> str:
-    limit = get_settings().max_upload_size / 1024 / 1024
+def too_large_message(size: int | None = None) -> str:
+    limit = (size or get_settings().max_upload_size) / 1024 / 1024
     return f"The file is larger than the {limit:g} MB limit."
 
 
@@ -20,13 +24,15 @@ class UploadLimit:
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or scope["path"] != UPLOAD_PATH:
+        setting = UPLOAD_PATHS.get(scope["path"]) if scope["type"] == "http" else None
+        if not setting:
             await self.app(scope, receive, send)
             return
-        limit = get_settings().max_upload_size + FORM_OVERHEAD
+        size = getattr(get_settings(), setting)
+        limit = size + FORM_OVERHEAD
         declared = dict(scope["headers"]).get(b"content-length", b"")
         if declared.isdigit() and int(declared) > limit:
-            response = JSONResponse({"detail": too_large_message()}, status_code=413)
+            response = JSONResponse({"detail": too_large_message(size)}, status_code=413)
             await response(scope, receive, send)
             return
         received = 0
@@ -37,7 +43,7 @@ class UploadLimit:
             message = await receive()
             received += len(message.get("body", b""))
             if received > limit:
-                raise HTTPException(413, too_large_message())
+                raise HTTPException(413, too_large_message(size))
             return message
 
         await self.app(scope, counted, send)

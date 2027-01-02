@@ -3,11 +3,11 @@
 **Multi-Agent Autonomous Data Analysis and Decision Engine**
 *Think Beyond Data. Decide with Intelligence.*
 
-Status: **Phases 1 to 6 and 8** are in place: accounts, CSV/Excel upload, data quality checks,
-analysis tools with charts, prediction, forecasting, what-ifs, recommendations, and a LangGraph
-team of seven agents that answers typed questions. Questions are read by fixed rules; no language
-model is used yet. Document search and reports are not built yet.
-See [docs/plan.md](docs/plan.md).
+Status: **Phases 1 to 6, 8 and 9** are in place: accounts, CSV/Excel upload, data quality checks,
+analysis tools with charts, prediction, forecasting, what-ifs, recommendations, document search,
+and a LangGraph team of eight agents that answers typed questions. With a Gemini key, Gemini can
+read the question and summarise the results; without one, fixed rules read it. Reports are not
+built yet. See [docs/plan.md](docs/plan.md).
 
 ## Run on Windows
 
@@ -58,6 +58,18 @@ Open http://localhost:5173.
 **Updating an existing copy?** After `git pull`, run `pip install -r requirements-dev.txt` and
 `alembic upgrade head` in `backend`, and `npm ci` in `frontend`.
 
+## Optional: turn on Gemini
+
+1. Get a key from [Google AI Studio](https://aistudio.google.com/apikey).
+2. In the `.env` file in the project folder, set `GEMINI_API_KEY=your-key`. Never commit `.env`
+   or paste the key into a chat.
+3. Check it, from `backend`: `.\.venv\Scripts\python.exe ..\scripts\check_gemini.py`
+4. Restart the backend.
+
+On Google's free tier, what you send may be used to improve its products and read by reviewers,
+so do not use it with personal or confidential data. What is sent, and how the replies are
+checked: [docs/phase-9-explained.md](docs/phase-9-explained.md).
+
 ## If Sign in says "Cannot reach the AgentIQ server"
 
 The website is running but the backend is not. The landing page still works because it does
@@ -95,6 +107,12 @@ Limits: 20 MB per file, 200,000 rows, 500 columns, 3 million cells, 20 worksheet
 user. The size and dataset limits can be changed in `.env`. Uploaded files are kept in the
 `storage` folder, which Git ignores.
 
+## Documents
+
+Open **Documents** to upload a PDF, Word, text or Markdown file (10 MB, 300 pages, 20 documents),
+such as [the sample policy](datasets/sample/returns_policy.md). Then ask, on **Ask**, "What does
+the refund policy say?". Only the text of a document is kept.
+
 ## Ask a question
 
 Open **Ask**, pick a dataset and type a question, or click an example. A supervisor chooses which
@@ -106,6 +124,7 @@ flowchart LR
   S --> D[Descriptive] --> P
   S --> G[Diagnostic] --> P
   S --> F[Predictive] --> P[Prescriptive] --> R[Supervisor review]
+  S --> K[Research] --> P
   S -- nothing to run --> R
 ```
 
@@ -137,7 +156,7 @@ Open **Analyze**, pick a dataset and a tool, check the choices and press **Run a
 | Group and rank | Unusual values |
 | Trend over time | Test group differences |
 
-Every number is calculated from your file by ordinary code. No language model is involved yet.
+Every number is calculated from your file by ordinary code, never by a language model.
 [How each tool works](docs/phase-5-explained.md).
 
 ## Optional: run with Docker
@@ -188,8 +207,13 @@ Interactive documentation is at http://localhost:8000/docs.
 | `GET /api/predictions/models` | Your saved models (`dataset_id`, `page`, `page_size`) | Yes |
 | `GET /api/predictions/models/{id}/evaluation` | One saved result with every score | Yes |
 | `GET /api/agents` | The ten agents and which are built | Yes |
+| `GET /api/agents/llm` | Whether Gemini is set up (never the key) | Yes |
 | `GET /api/agents/suggestions` | Example questions for a dataset (`dataset_id`, `sheet`) | Yes |
-| `POST /api/agents/execute` | Ask a question (`dataset_id`, `sheet`, `question`) | Yes |
+| `POST /api/agents/execute` | Ask a question (`dataset_id`, `sheet`, `question`, `use_gemini`) | Yes |
 | `GET /api/agents/executions` | Your earlier questions (`dataset_id`, `page`, `page_size`) | Yes |
 | `GET /api/agents/executions/{id}` | One answer with its agent steps | Yes |
+| `GET /api/documents` | Your documents | Yes |
+| `POST /api/documents/upload` | Upload a document (form fields `file`, `use_gemini`) | Yes |
+| `POST /api/documents/search` | Find passages (`query`, `use_gemini`) | Yes |
+| `DELETE /api/documents/{id}` | Delete a document | Yes |
 | `GET /health`, `GET /ready` | Process and database status | No |

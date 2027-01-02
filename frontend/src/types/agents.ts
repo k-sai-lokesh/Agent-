@@ -11,6 +11,11 @@ export interface AgentInfo {
   phase: number;
 }
 
+export interface LlmInfo {
+  available: boolean;
+  model: string | null;
+}
+
 export interface Step {
   agent: string;
   task: string;
@@ -33,8 +38,9 @@ export interface ExecutionSummary {
 }
 
 export interface Execution extends ExecutionSummary {
-  mode: "rules";
+  mode: "rules" | "gemini";
   answer: string[];
+  narrative?: string | null;
   plan: {
     tasks: { agent: string; tool: string; title: string; reason: string }[];
     assumptions: string[];

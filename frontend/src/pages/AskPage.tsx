@@ -4,6 +4,8 @@ import { useNavigate, useParams } from "react-router";
 import RunView, { statusText } from "../agents/RunView";
 import Panel from "../components/visual/Panel";
 import { DatasetPicker, SheetPicker } from "../datasets/DatasetPicker";
+import GeminiNotice from "../documents/GeminiNotice";
+import { useGeminiChoice } from "../hooks/useGeminiChoice";
 import {
   askQuestion,
   getExecution,
@@ -26,6 +28,7 @@ function Conversation({ datasetId }: { datasetId: string }) {
   const [sheet, setSheet] = useState(0);
   const [question, setQuestion] = useState("");
   const [openId, setOpenId] = useState<string>();
+  const gemini = useGeminiChoice();
   const agents = useQuery({ queryKey: ["agents"], queryFn: listAgents });
   const suggestions = useQuery({
     queryKey: ["datasets", datasetId, "suggestions", sheet],
@@ -53,7 +56,7 @@ function Conversation({ datasetId }: { datasetId: string }) {
   const send = (text: string) => {
     setQuestion(text);
     setOpenId(undefined); // never leave the previous answer under a new question
-    ask.mutate({ dataset_id: datasetId, sheet, question: text });
+    ask.mutate({ dataset_id: datasetId, sheet, question: text, use_gemini: gemini.use });
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -103,10 +106,24 @@ function Conversation({ datasetId }: { datasetId: string }) {
             </button>
           ))}
         </div>
-        <p className="mt-3 text-xs text-slate-500">
-          Rule-based mode: no AI model is used. Questions are matched on column names and words
-          such as “why”, “top” and “trend”.
-        </p>
+        {gemini.available && (
+          <label className="mt-3 flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={gemini.use}
+              onChange={(event) => gemini.choose(event.target.checked)}
+            />
+            Use Gemini ({gemini.model}) to read the question and summarise the results
+          </label>
+        )}
+        {gemini.use ? (
+          <GeminiNotice sends="your question, the column names, the computed results and passages from documents you shared (never the rows themselves)" />
+        ) : (
+          <p className="mt-3 text-xs text-slate-500">
+            Rule-based mode: no AI model is used. Questions are matched on column names and words
+            such as “why”, “top” and “trend”.
+          </p>
+        )}
       </Panel>
 
       {ask.isError && <Problem error={ask.error} />}

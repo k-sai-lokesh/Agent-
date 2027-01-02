@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
 from app.analytics.common import Data
+from app.llm.gemini import Gemini
 from app.schemas.agents import AgentName, Step
 
 
@@ -20,6 +21,7 @@ class Context:
     db: Session
     user_id: uuid.UUID
     data: Data | None = None  # set by the data engineer; the analysts only read it
+    llm: Gemini | None = None  # only when the question asked for it
 
 
 class StepRecord:

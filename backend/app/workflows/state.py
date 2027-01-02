@@ -24,9 +24,14 @@ class AgentState(TypedDict, total=False):
     diagnostic_results: list[dict]
     predictive_results: list[dict]
     prescriptive_results: list[dict]
+    research_results: list[dict]
+    research_passages: list[str]  # only from documents the owner allowed to be sent
+    research_withheld: bool
+    research_note: str | None
     # the outcome
     results: list[dict]
     answer: list[str]
+    narrative: str | None
     suggestions: list[str]
     workflow_status: str
     # appended to by several agents

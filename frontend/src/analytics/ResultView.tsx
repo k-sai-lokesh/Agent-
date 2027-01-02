@@ -32,7 +32,12 @@ function DataTable({ table, label }: { table: Table; label: string }) {
                 return (
                   <td
                     key={index}
-                    className={`${cell} ${format === "text" ? "text-left" : "text-right tabular-nums"}`}
+                    className={`${cell} ${format === "text" ? "text-left" : "text-right tabular-nums"} ${
+                      // A document passage has to wrap, or the table would be one line wide.
+                      typeof value === "string" && value.length > 80
+                        ? "min-w-80 align-top whitespace-normal"
+                        : ""
+                    }`}
                   >
                     {formatCell(value, format)}
                   </td>
@@ -90,7 +95,8 @@ export default function ResultView({ result }: { result: ToolResult }) {
         </div>
       )}
       <p className="mt-2 text-xs text-slate-500">
-        Used {count(result.rows_used)} of {count(result.rows_total)} rows.
+        Used {count(result.rows_used)} of {count(result.rows_total)}{" "}
+        {result.level === "research" ? "passages" : "rows"}.
       </p>
     </Panel>
   );

@@ -1,15 +1,19 @@
 """The supervisor: plans which agents to run, then checks what they produced."""
 
+from langgraph.runtime import Runtime
+
 from app.agents import answer, planner
-from app.agents.base import step
+from app.agents.base import Context, step
 from app.agents.planner import Column
+from app.llm import planning, summary
+from app.llm.gemini import GeminiError
 from app.schemas.agents import Plan
 from app.schemas.analytics import ToolResult
 from app.workflows.state import AgentState
 
 # These can run side by side. The prescriptive agent follows them, so that it can reuse a
 # model the predictive agent has just trained.
-FIRST = ("descriptive", "diagnostic", "predictive")
+FIRST = ("descriptive", "diagnostic", "predictive", "research")
 ANALYSTS = (*FIRST, "prescriptive")
 
 
@@ -20,16 +24,37 @@ def _columns(state: AgentState) -> list[Column]:
     ]
 
 
-def plan_work(state: AgentState) -> dict:
+def plan_work(state: AgentState, runtime: Runtime[Context]) -> dict:
     trace: list[dict] = []
+    warnings: list[str] = []
     columns = _columns(state)
+    question, rows = state["user_question"], state["row_count"]
+    llm = runtime.context.llm
+    mode = "rules"
     with step(trace, "supervisor", "Read the question and plan the work") as record:
-        plan = planner.plan(state["user_question"], columns, state["row_count"])
+        plan = None
+        found_nothing = False
+        if llm:
+            try:
+                plan = planning.plan(llm, question, columns, rows)
+            except GeminiError as error:
+                warnings.append(
+                    f"Gemini could not be used ({error}), so the built-in rules read this question."
+                )
+            else:
+                found_nothing = plan is None
+        if plan is not None:
+            mode = "gemini"
+        else:
+            plan = planner.plan(question, columns, rows)
+            if found_nothing and plan.tasks:
+                plan.assumptions.append(
+                    "Gemini found no analysis that fits, so the built-in rules read the question."
+                )
         selected = [a for a in ANALYSTS if any(t.agent == a for t in plan.tasks)]
         if selected:
-            record.summary = (
-                f"Chose {len(plan.tasks)} analysis step(s) for: {', '.join(selected)}."
-            )
+            chose = "Gemini chose" if mode == "gemini" else "Chose"
+            record.summary = f"{chose} {len(plan.tasks)} analysis step(s) for: {', '.join(selected)}."
         else:
             record.summary = "No analysis matched the question."
     for missing in plan.unavailable:
@@ -37,8 +62,10 @@ def plan_work(state: AgentState) -> dict:
             record.skip(missing.message)
     return {
         "analytical_plan": plan.model_dump(mode="json"),
+        "execution_mode": mode,
         "selected_agents": selected,
-        "suggestions": planner.suggestions(columns, state["row_count"]),
+        "suggestions": planner.suggestions(columns, rows),
+        "warnings": warnings,
         "execution_trace": trace,
     }
 
@@ -58,11 +85,39 @@ def _sound(item: dict) -> bool:
     return not chart or all(len(s.values) == len(chart.labels) for s in chart.series)
 
 
-def review(state: AgentState) -> dict:
+def _summarise(
+    state: AgentState, context: Context, results: list[dict], trace: list[dict],
+    warnings: list[str],
+) -> str | None:
+    """Gemini's summary of the computed results, if it was used to read the question."""
+    if state["execution_mode"] != "gemini" or not context.llm or not results:
+        return None
+    # Document excerpts go separately, and only those the owner allowed.
+    computed = [r for r in results if r["result"]["tool"] != "search_documents"]
+    lines = answer.compose(state["user_question"], computed)
+    passages = state.get("research_passages", [])
+    if state.get("research_withheld"):
+        warnings.append("Passages from documents you did not share were not sent to Gemini.")
+    if not lines and not passages:
+        return None
+    text = None
+    with step(trace, "supervisor", "Write a summary with Gemini") as record:
+        try:
+            text = summary.write(context.llm, state["user_question"], lines, passages)
+        except GeminiError as error:
+            record.fail(f"No summary: {error}.")
+            warnings.append(f"Gemini's summary was not used: {error}.")
+        else:
+            record.summary = "Every figure in the summary was found in the results."
+    return text
+
+
+def review(state: AgentState, runtime: Runtime[Context]) -> dict:
     """Check the results, put them in planned order and write the answer."""
     trace: list[dict] = []
     warnings: list[str] = []
     plan = Plan.model_validate(state["analytical_plan"])
+    note = state.get("research_note")
     with step(trace, "supervisor", "Check the results and write the answer") as record:
         produced = [r for a in ANALYSTS for r in state.get(f"{a}_results", [])]
         results = sorted((r for r in produced if _sound(r)), key=lambda r: r["position"])
@@ -75,7 +130,10 @@ def review(state: AgentState) -> dict:
             if len(results) < len(plan.tasks) or plan.unavailable:
                 status = "partial"
             # The answer itself must say which part of the question was not answered.
-            lines += [u.message for u in plan.unavailable]
+            lines += ([note] if note else []) + [u.message for u in plan.unavailable]
+        elif plan.tasks and note and all(t.agent == "research" for t in plan.tasks):
+            status = "not_available"
+            lines = [note]
         elif plan.tasks:
             status = "failed"
             lines = ["None of the planned analyses could be run. The steps below say why."]
@@ -92,9 +150,11 @@ def review(state: AgentState) -> dict:
                 "example questions."
             ]
         record.summary = f"{len(results)} of {len(plan.tasks)} planned result(s) passed."
+    narrative = _summarise(state, runtime.context, results, trace, warnings)
     return {
         "results": results,
         "answer": lines,
+        "narrative": narrative,
         "workflow_status": status,
         "warnings": warnings,
         "execution_trace": trace,

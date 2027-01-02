@@ -219,7 +219,7 @@ def test_lists_all_ten_agents_and_which_exist(sales) -> None:
     assert len(body) == 10
     assert [a["name"] for a in body if a["available"]] == [
         "supervisor", "data_engineer", "data_quality", "descriptive", "diagnostic",
-        "predictive", "prescriptive",
+        "predictive", "prescriptive", "research",
     ]
 
 

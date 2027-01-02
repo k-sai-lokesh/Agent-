@@ -4,6 +4,7 @@ from app.models.analysis import AgentExecution, AnalysisRequest
 from app.models.audit_log import AuditLog
 from app.models.base import Base
 from app.models.dataset import Dataset, DatasetColumn, DatasetQualityReport, DatasetSheet
+from app.models.document import Document, DocumentChunk
 from app.models.ml import MlModel, ModelEvaluation
 from app.models.user import User, UserSession
 
@@ -16,6 +17,8 @@ __all__ = [
     "DatasetColumn",
     "DatasetQualityReport",
     "DatasetSheet",
+    "Document",
+    "DocumentChunk",
     "MlModel",
     "ModelEvaluation",
     "User",

@@ -11,6 +11,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from sqlalchemy import Engine, text
 from sqlalchemy.engine import make_url
 
@@ -29,6 +30,13 @@ from app.security.rate_limit import (
 )
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture(autouse=True)
+def no_gemini_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests never call Google, even when .env holds a real key."""
+    monkeypatch.setattr(get_settings(), "gemini_api_key", SecretStr(""))
+    monkeypatch.setattr(get_settings(), "llm_provider", "")
 
 
 @pytest.fixture(scope="session")

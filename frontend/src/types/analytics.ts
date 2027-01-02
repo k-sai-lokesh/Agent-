@@ -1,5 +1,6 @@
 import type { ColumnInfo } from "./datasets";
 
+/** The levels a tool can be run at from the Analyze page. */
 export type Level = "descriptive" | "diagnostic" | "predictive" | "prescriptive";
 export type Cell = string | number | null;
 
@@ -46,7 +47,7 @@ export interface Section {
 export interface ToolResult {
   tool: string;
   title: string;
-  level: Level;
+  level: Level | "research";
   findings: string[];
   table: Table;
   chart: Chart | null;

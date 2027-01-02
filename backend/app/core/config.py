@@ -3,6 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # backend/app/core/config.py -> repository root is three levels above `core`.
@@ -15,7 +16,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ROOT_ENV_FILE, extra="ignore", env_ignore_empty=True)
 
     app_name: str = "AgentIQ"
-    app_version: str = "0.7.0"
+    app_version: str = "0.8.0"
     log_level: str = "INFO"
     database_url: str = "postgresql+psycopg://agentiq:agentiq@localhost:5432/agentiq"
     frontend_url: str = "http://localhost:5173"
@@ -26,6 +27,13 @@ class Settings(BaseSettings):
     storage_path: Path = Path("storage")
     max_upload_size: int = 20 * 1024 * 1024  # bytes
     max_datasets_per_user: int = 50
+    max_document_size: int = 10 * 1024 * 1024  # bytes
+    max_documents_per_user: int = 20
+    # Optional. With a key, questions can be read by Gemini. Never sent to the browser.
+    llm_provider: str = ""  # empty or "gemini"; "none" switches it off
+    gemini_api_key: SecretStr = SecretStr("")
+    gemini_model: str = "gemini-3.8-flash"
+    gemini_embedding_model: str = "gemini-embedding-001"
 
     @property
     def storage_root(self) -> Path:

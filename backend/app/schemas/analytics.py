@@ -6,7 +6,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-Level = Literal["descriptive", "diagnostic", "predictive", "prescriptive"]
+Level = Literal["descriptive", "diagnostic", "predictive", "prescriptive", "research"]
 Cell = str | int | float | None
 NumberFormat = Literal["text", "number", "integer", "percent", "p_value"]
 
