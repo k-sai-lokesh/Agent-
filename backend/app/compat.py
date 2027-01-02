@@ -78,3 +78,21 @@ def psycopg_loads() -> bool:
     except ImportError as error:
         logger.warning("psycopg could not be loaded (%s); using pg8000 instead", error)
         return False
+
+
+def ensure_pillow() -> None:
+    """Let reportlab load when Windows blocks Pillow's compiled files.
+
+    reportlab imports Pillow as it starts, but AgentIQ's reports contain no pictures, only
+    text, tables and charts drawn as lines and boxes. So an empty stand-in is enough.
+    """
+    try:
+        from PIL import Image  # noqa: F401
+    except ImportError as error:
+        for name in [m for m in sys.modules if m == "PIL" or m.startswith("PIL.")]:
+            del sys.modules[name]
+        package = ModuleType("PIL")
+        package.Image = ModuleType("PIL.Image")
+        sys.modules["PIL"] = package
+        sys.modules["PIL.Image"] = package.Image
+        logger.warning("Pillow could not be loaded (%s); reports need no pictures", error)

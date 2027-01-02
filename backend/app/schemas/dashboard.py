@@ -15,6 +15,7 @@ class Totals(BaseModel):
     questions: int
     models: int  # forecasts and predictions trained
     documents: int
+    reports: int
 
 
 class QualityItem(BaseModel):
@@ -30,13 +31,14 @@ class Quality(BaseModel):
 
 
 class Activity(BaseModel):
-    kind: Literal["upload", "question", "model", "document"]
+    kind: Literal["upload", "question", "model", "document", "report"]
     title: str
     detail: str
     at: UtcDatetime
     dataset_id: uuid.UUID | None = None
     sheet: int = 0
     run_id: uuid.UUID | None = None
+    report_id: uuid.UUID | None = None
 
 
 class Day(BaseModel):

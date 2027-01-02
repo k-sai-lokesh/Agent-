@@ -56,5 +56,4 @@ every agent.
 - "Current status" of an agent is shown only on the Ask page while your question runs. The Agents
   page shows what is saved.
 - Training done on the Predict page does not go through the agents, so it is not in their counts.
-- Recent reports will appear on the dashboard when reports exist (Phase 11).
 - The rate limiter and live runs assume one server process.

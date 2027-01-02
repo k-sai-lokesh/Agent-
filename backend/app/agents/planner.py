@@ -9,9 +9,20 @@ from dataclasses import dataclass
 
 from app.analytics import registry
 from app.ml import forecast as forecasting
-from app.schemas.agents import Plan, Task, Unavailable
+from app.schemas.agents import Plan, Task
 
 MAX_TASKS = 6
+MAX_REPORT_TASKS = 8
+# Words that ask for a report.
+REPORT_WORDS = r"reports?|pdf|excel|xlsx|export|download"
+# A question made only of these asks for a report and names nothing to put in it.
+REPORT_FILLER = frozenset(
+    "a an the of on in into to as and or for with this that it my our me us i we you can "
+    "could please need want would like give get make create generate build write prepare "
+    "produce show export download report reports pdf excel xlsx file format document "
+    "complete full whole detailed business analysis analytics analytical overview summary "
+    "data dataset now".split()
+)
 MAX_FACTORS = 4
 MAX_TARGET_GROUPS = 10
 
@@ -21,12 +32,6 @@ def research_task() -> Task:
         agent="research", tool="search_documents", title="Search your documents", params={},
         reason="The question asks about something your documents may cover.",
     )
-
-
-def report_unavailable(question: str) -> Unavailable | None:
-    if not re.search(r"\b(?:pdf|excel|export|download)\b", question.lower()):
-        return None
-    return Unavailable(agent="report", message="PDF and Excel reports are not built yet (Phase 11).")
 
 
 @dataclass(frozen=True)
@@ -492,9 +497,6 @@ class _Reading:
             r"how (?:can|should|do) (?:we|i)|how to (?:increase|reduce|grow|decrease)"
         ) or (self.says("should") and not what_if)
         ahead = predict or prescribe or what_if
-        report = report_unavailable(self.question)
-        if report:
-            self.plan.unavailable.append(report)
 
         about_documents = self.says(ABOUT_DOCUMENTS)
         # A question only about documents is not also an analysis of the table.
@@ -596,7 +598,7 @@ class _Reading:
                 self.add("distribution", {"column": column}, "You asked how values are spread.")
 
         asks_total = self.says(r"total|sum|average|mean|median|how much|how many|maximum|minimum")
-        if not self.plan.tasks and not self.plan.unavailable and not ahead and asks_total:
+        if not self.plan.tasks and not ahead and asks_total:
             focus = self.named_measure()
             if focus or counting:
                 self.add(
@@ -727,6 +729,46 @@ def document_part(question: str, columns: list[Column], rows: int) -> str:
         or not match_columns(words(part), columns, rows)
     ]
     return " ".join(p for p in kept if p) or question
+
+
+def wants_report(question: str, columns: list[Column], rows: int) -> bool:
+    # Words that named a column do not count: "downloads" may be something to analyse.
+    return _Reading(question, columns, rows).says(REPORT_WORDS)
+
+
+def only_report(question: str, columns: list[Column], rows: int) -> bool:
+    return wants_report(question, columns, rows) and set(words(question)) <= REPORT_FILLER
+
+
+def full_report(columns: list[Column], rows: int) -> Plan:
+    """Everything worth saying about a dataset, as far as its columns allow."""
+    reading = _Reading("", columns, rows)
+    reading.assume(
+        "report",
+        "This report covers the dataset as a whole: an overview, trends, rankings, "
+        "relationships, unusual values, a forecast and recommendations, where the data allows.",
+    )
+    numeric = reading.usable("numeric")
+    dated = bool(reading.usable("date"))
+    measure = reading.measure() if numeric else None
+    group = reading.main_group()
+    if numeric:
+        reading.add("summary", {}, "An overview starts with the number columns.")
+    if dated and measure:
+        reading._trend()
+        reading._compare_time(why=False)
+    if group and measure:
+        reading._rank(group)
+    if len(numeric) > 1:
+        reading.add("correlation", {}, "Shows which numbers move together.")
+    if measure:
+        reading.add("anomalies", {"column": measure}, "Unusual values are worth checking.")
+    if dated and measure:
+        reading._forecast(counting=False)
+    reading._recommend()
+    del reading.plan.tasks[MAX_REPORT_TASKS:]
+    reading.plan.report = True
+    return reading.plan
 
 
 def plan(question: str, columns: list[Column], rows: int) -> Plan:

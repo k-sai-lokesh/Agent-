@@ -69,6 +69,7 @@ export interface Execution extends ExecutionSummary {
   results: { agent: string; task: string; result: ToolResult }[];
   warnings: string[];
   suggestions: string[];
+  report_id?: string | null;
 }
 
 export interface ExecutionPage {

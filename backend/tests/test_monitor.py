@@ -74,7 +74,7 @@ def test_agent_status_counts_only_your_own_steps(database: Engine) -> None:
     client = signed_in("asha@example.com")
     dataset_id = upload(client, SALES).json()["id"]
     ask(client, dataset_id, "Rank region by revenue")
-    ask(client, dataset_id, "Export this as a PDF")
+    ask(client, dataset_id, "What does the policy document say?")
 
     status = {a["name"]: a for a in client.get("/api/agents/status").json()}
     assert len(status) == 10
@@ -82,9 +82,9 @@ def test_agent_status_counts_only_your_own_steps(database: Engine) -> None:
     assert status["descriptive"]["completed"] == 1
     assert status["descriptive"]["average_ms"] >= 0
     assert status["descriptive"]["recent"][0]["question"] == "Rank region by revenue"
-    # Asked for, but not built: recorded as skipped and never counted as having run.
-    assert status["report"]["skipped"] == 1
-    assert status["report"]["average_ms"] is None
+    # Nothing to search: recorded as skipped and never counted as having run.
+    assert status["research"]["skipped"] == 1
+    assert status["research"]["average_ms"] is None
     # The supervisor did four pieces of work; only the latest three are listed.
     assert status["supervisor"]["completed"] == 4
     assert len(status["supervisor"]["recent"]) == 3
@@ -107,6 +107,7 @@ def test_the_dashboard_counts_your_own_records(database: Engine) -> None:
     body = client.get("/api/dashboard", params={"utc_offset": 330}).json()
     assert body["totals"] == {
         "datasets": 1, "rows": 7, "questions": 2, "models": 0, "documents": 0,
+        "reports": 0,
     }
     assert body["quality"]["checked"] == 1
     assert body["quality"]["average"] == body["quality"]["lowest"][0]["score"]

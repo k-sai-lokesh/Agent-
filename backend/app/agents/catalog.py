@@ -1,4 +1,4 @@
-"""All ten agents, including those not built yet, so the screen never implies they exist."""
+"""All ten agents."""
 
 from app.schemas.agents import AgentInfo, AgentName
 
@@ -13,8 +13,9 @@ _AGENTS: list[tuple[AgentName, str, str, bool, int]] = [
     ("predictive", "Predictive analyst", "Forecasts and predicts with tested models.", True, 8),
     ("prescriptive", "Prescriptive analyst", "Recommends actions and runs what-ifs.", True, 8),
     ("research", "Research", "Finds supporting passages in your documents.", True, 9),
-    ("visualization", "Visualization", "Chooses and builds charts for a report.", False, 11),
-    ("report", "Report writer", "Creates PDF and Excel reports.", False, 11),
+    ("visualization", "Visualization", "Chooses the charts and key figures for a report.",
+     True, 11),
+    ("report", "Report writer", "Puts the findings into a report to download.", True, 11),
 ]
 
 

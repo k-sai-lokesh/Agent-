@@ -2,7 +2,9 @@
 
 import pytest
 
-from app.agents.planner import Column, plan, suggestions
+from app.agents.planner import (
+    Column, full_report, only_report, plan, suggestions, wants_report,
+)
 
 SALES = [
     Column("date", "date", 700),
@@ -185,10 +187,32 @@ def test_answers_every_part_of_a_mixed_question() -> None:
     assert [t.agent for t in result.tasks][3:] == ["predictive", "prescriptive"]
 
 
-def test_says_what_is_not_built_instead_of_faking_it() -> None:
-    result = plan("Export this as a PDF", SALES, 1200)
-    assert result.tasks == []
-    assert [u.agent for u in result.unavailable] == ["report"]
+def test_a_request_for_a_report_alone_plans_the_whole_dataset() -> None:
+    assert only_report("Generate a complete business report", SALES, 1200)
+    assert only_report("Export this as a PDF", SALES, 1200)
+    planned = full_report(SALES, 1200)
+    assert planned.report
+    assert [t.tool for t in planned.tasks] == [
+        "summary", "trend", "compare_periods", "group_by", "correlation", "anomalies",
+        "forecast", "recommend",
+    ]
+
+
+def test_a_report_about_something_keeps_that_subject() -> None:
+    question = "Rank region by revenue and export it as a PDF"
+    assert wants_report(question, SALES, 1200)
+    assert not only_report(question, SALES, 1200)
+    assert tools(question) == ["group_by"]
+
+
+def test_a_report_only_uses_what_the_columns_allow() -> None:
+    planned = full_report([Column("name", "text", 1200)], 1200)
+    assert planned.tasks == []
+
+
+def test_a_column_called_downloads_is_not_a_request_for_a_file() -> None:
+    columns = [Column("app", "categorical", 5), Column("downloads", "numeric", 900)]
+    assert not wants_report("Which app has the most downloads?", columns, 1200)
 
 
 @pytest.mark.parametrize("question", ["hello there", "What is the weather today?", "asdf qwerty"])

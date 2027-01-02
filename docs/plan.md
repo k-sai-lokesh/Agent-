@@ -16,8 +16,8 @@ Each phase adds its own screen as it goes, so there is always something to show.
 | 8 | Predictive and prescriptive agents, what-if, Predict page | Done |
 | 9 | Gemini planning, document search (RAG) | Done (not yet run against Google itself) |
 | 10 | Dashboard, agent monitor, live progress, settings | Done |
-| 11 | Charts, PDF and Excel reports | Next |
-| 12 | Security review, end-to-end tests, free deployment | |
+| 11 | Charts, PDF and Excel reports | Done |
+| 12 | Security review, end-to-end tests, free deployment | Next |
 
 ## Decisions
 

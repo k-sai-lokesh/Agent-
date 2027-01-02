@@ -3,6 +3,7 @@
 START -> data_engineer -> data_quality -> supervisor
 supervisor  -> descriptive, diagnostic, predictive, research (only those planned, side by side)
             -> prescriptive -> review -> END
+                            review -> visualization -> report -> END   (when asked for)
 (the supervisor goes straight to prescriptive or review when nothing else is needed)
 """
 
@@ -15,7 +16,7 @@ from langgraph.types import RetryPolicy
 from langsmith import tracing_context
 from sqlalchemy.exc import OperationalError
 
-from app.agents import analysts, data, research, supervisor
+from app.agents import analysts, data, reporting, research, supervisor
 from app.agents.base import Context
 from app.workflows.state import AgentState
 
@@ -40,6 +41,8 @@ def build():
     graph.add_node("research", research.research)
     graph.add_node("prescriptive", analysts.prescriptive)
     graph.add_node("review", supervisor.review)
+    graph.add_node("visualization", reporting.visualization)
+    graph.add_node("report", reporting.report)
 
     graph.add_edge(START, "data_engineer")
     graph.add_edge("data_engineer", "data_quality")
@@ -48,7 +51,9 @@ def build():
     for analyst in supervisor.FIRST:
         graph.add_edge(analyst, "prescriptive")
     graph.add_edge("prescriptive", "review")
-    graph.add_edge("review", END)
+    graph.add_conditional_edges("review", supervisor.after_review, ["visualization", END])
+    graph.add_edge("visualization", "report")
+    graph.add_edge("report", END)
     return graph.compile()
 
 

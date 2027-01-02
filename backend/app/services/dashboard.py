@@ -13,6 +13,7 @@ from app.models import (
     DatasetSheet,
     Document,
     MlModel,
+    Report,
 )
 from app.schemas.dashboard import Activity, Dashboard, Day, Quality, QualityItem, Totals
 
@@ -90,6 +91,13 @@ def _activity(db: Session, user_id: uuid.UUID) -> list[Activity]:
         Activity(kind="document", title=d.filename, detail="", at=d.created_at)
         for d in _latest(db, Document, user_id)
     ]
+    items += [
+        Activity(
+            kind="report", title=r.title, detail="", at=r.created_at,
+            dataset_id=r.dataset_id, sheet=r.sheet, report_id=r.id,
+        )
+        for r in _latest(db, Report, user_id)
+    ]
     return sorted(items, key=lambda item: item.at, reverse=True)[:ACTIVITY_ITEMS]
 
 
@@ -129,6 +137,7 @@ def build(db: Session, user_id: uuid.UUID, utc_offset: int) -> Dashboard:
             questions=_count(db, AnalysisRequest, user_id),
             models=_count(db, MlModel, user_id),
             documents=_count(db, Document, user_id),
+            reports=_count(db, Report, user_id),
         ),
         quality=_quality(db, user_id),
         activity=_activity(db, user_id),

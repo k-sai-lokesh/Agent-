@@ -45,11 +45,14 @@ def data_engineer(state: AgentState, runtime: Runtime[Context]) -> dict:
             if column["kind"] == "date":
                 column["quarters"] = _quarters(loaded.frame[column["name"]])
         rows, columns = loaded.sheet.row_count, loaded.sheet.column_count
+        names = loaded.dataset.original_filename, loaded.sheet.name
         record.summary = f"Loaded {rows:,} rows and {columns} columns. The stored file is unchanged."
     return {
         "dataset_schema": schema,
         "row_count": rows,
         "column_count": columns,
+        "dataset_name": names[0],
+        "sheet_name": names[1],
         "warnings": list(loaded.sheet.warnings),
         "execution_trace": trace,
     }

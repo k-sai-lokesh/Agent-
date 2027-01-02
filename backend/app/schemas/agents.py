@@ -66,7 +66,9 @@ class Plan(BaseModel):
     tasks: list[Task] = []
     assumptions: list[str] = []  # choices made that the question did not spell out
     notes: list[str] = []  # things that could not be done with this data
+    # Only filled in runs saved before every agent existed. Kept so they still open.
     unavailable: list[Unavailable] = []
+    report: bool = False  # the question asked for one
 
 
 class Step(BaseModel):
@@ -135,6 +137,7 @@ class Execution(ExecutionSummary):
     results: list[TaskResult]
     warnings: list[str]
     suggestions: list[str]
+    report_id: uuid.UUID | None = None
 
 
 class ExecutionPage(BaseModel):

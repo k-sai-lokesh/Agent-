@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.agents.base import Context
 from app.llm import gemini
 from app.models import AgentExecution, AnalysisRequest
+from app.services import reports
 from app.schemas.agents import (
     Execution,
     ExecutionRequest,
@@ -17,6 +18,7 @@ from app.schemas.agents import (
     Step,
     TaskResult,
 )
+from app.schemas.reports import ReportContent
 from app.workflows import graph
 
 
@@ -62,8 +64,27 @@ def execute(
     ]
     db.add(record)
     db.flush()
+    _keep_report(db, record, state)
     db.refresh(record, ["created_at"])
     return record
+
+
+def _keep_report(db: Session, record: AnalysisRequest, state: dict) -> None:
+    content = state.get("report_content")
+    warnings = list(record.outcome["warnings"])
+    saved = None
+    if content:
+        saved = reports.save(
+            db, record.user_id, ReportContent.model_validate(content),
+            record.dataset_id, record.sheet, record.id,
+        )
+        if not saved:
+            warnings.append(reports.FULL)
+    elif state["analytical_plan"]["report"]:
+        warnings.append("No report was made, because no analysis produced a result.")
+    record.outcome = record.outcome | {
+        "warnings": warnings, "report_id": str(saved.id) if saved else None
+    }
 
 
 def summary(record: AnalysisRequest) -> ExecutionSummary:

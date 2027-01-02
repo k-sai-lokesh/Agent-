@@ -1,5 +1,6 @@
 """The supervisor: plans which agents to run, then checks what they produced."""
 
+from langgraph.graph import END
 from langgraph.runtime import Runtime
 
 from app.agents import answer, planner
@@ -34,7 +35,10 @@ def plan_work(state: AgentState, runtime: Runtime[Context]) -> dict:
     with step(trace, "supervisor", "Read the question and plan the work") as record:
         plan = None
         found_nothing = False
-        if llm:
+        wants_report = planner.wants_report(question, columns, rows)
+        if planner.only_report(question, columns, rows):
+            plan = planner.full_report(columns, rows)
+        elif llm:
             try:
                 plan = planning.plan(llm, question, columns, rows)
             except GeminiError as error:
@@ -44,22 +48,24 @@ def plan_work(state: AgentState, runtime: Runtime[Context]) -> dict:
             else:
                 found_nothing = plan is None
         if plan is not None:
-            mode = "gemini"
+            if llm and not planner.only_report(question, columns, rows):
+                mode = "gemini"
         else:
             plan = planner.plan(question, columns, rows)
             if found_nothing and plan.tasks:
                 plan.assumptions.append(
                     "Gemini found no analysis that fits, so the built-in rules read the question."
                 )
+        if wants_report:
+            if not plan.tasks:
+                plan = planner.full_report(columns, rows)
+            plan.report = True
         selected = [a for a in ANALYSTS if any(t.agent == a for t in plan.tasks)]
         if selected:
             chose = "Gemini chose" if mode == "gemini" else "Chose"
             record.summary = f"{chose} {len(plan.tasks)} analysis step(s) for: {', '.join(selected)}."
         else:
             record.summary = "No analysis matched the question."
-    for missing in plan.unavailable:
-        with step(trace, missing.agent, "Requested by the question") as record:
-            record.skip(missing.message)
     return {
         "analytical_plan": plan.model_dump(mode="json"),
         "execution_mode": mode,
@@ -74,6 +80,11 @@ def route(state: AgentState) -> list[str]:
     """Which nodes run next. The first three analysts run in parallel."""
     selected = state["selected_agents"]
     return [a for a in selected if a in FIRST] or selected or ["review"]
+
+
+def after_review(state: AgentState) -> str:
+    """A report is written only when asked for, and only if there is something to put in it."""
+    return "visualization" if state["analytical_plan"]["report"] and state["results"] else END
 
 
 def _sound(item: dict) -> bool:
@@ -126,20 +137,15 @@ def review(state: AgentState, runtime: Runtime[Context]) -> dict:
 
         lines = answer.compose(state["user_question"], results)
         if results:
-            status = "completed"
-            if len(results) < len(plan.tasks) or plan.unavailable:
-                status = "partial"
+            status = "completed" if len(results) == len(plan.tasks) else "partial"
             # The answer itself must say which part of the question was not answered.
-            lines += ([note] if note else []) + [u.message for u in plan.unavailable]
+            lines += [note] if note else []
         elif plan.tasks and note and all(t.agent == "research" for t in plan.tasks):
             status = "not_available"
             lines = [note]
         elif plan.tasks:
             status = "failed"
             lines = ["None of the planned analyses could be run. The steps below say why."]
-        elif plan.unavailable:
-            status = "not_available"
-            lines = [u.message for u in plan.unavailable]
         elif plan.notes:
             status = "failed"
             lines = list(plan.notes)

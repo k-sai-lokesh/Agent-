@@ -130,7 +130,4 @@ def plan(llm: Gemini, question: str, columns: list[Column], rows: int) -> Plan |
         result.notes.append(
             f"{dropped} suggestion(s) from Gemini did not fit this data and were left out."
         )
-    report = planner.report_unavailable(question)
-    if report:
-        result.unavailable.append(report)
     return result

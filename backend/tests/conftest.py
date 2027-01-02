@@ -25,6 +25,7 @@ from app.security.rate_limit import (
     login_limiter,
     profile_limiter,
     register_limiter,
+    report_limiter,
     training_limiter,
     upload_limiter,
 )
@@ -86,6 +87,8 @@ def database(
         profile_limiter,
         analytics_limiter,
         agent_limiter,
+        training_limiter,
+        report_limiter,
     ):
         limiter.reset()
     return test_engine

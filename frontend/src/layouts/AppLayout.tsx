@@ -11,6 +11,7 @@ const links = [
   { to: "/analyze", label: "Analyze" },
   { to: "/predict", label: "Predict" },
   { to: "/documents", label: "Documents" },
+  { to: "/reports", label: "Reports" },
   { to: "/agents", label: "Agents" },
   { to: "/settings", label: "Settings" },
 ];

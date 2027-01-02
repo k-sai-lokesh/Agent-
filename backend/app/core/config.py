@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ROOT_ENV_FILE, extra="ignore", env_ignore_empty=True)
 
     app_name: str = "AgentIQ"
-    app_version: str = "0.9.0"
+    app_version: str = "0.10.0"
     log_level: str = "INFO"
     database_url: str = "postgresql+psycopg://agentiq:agentiq@localhost:5432/agentiq"
     frontend_url: str = "http://localhost:5173"
@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     max_datasets_per_user: int = 50
     max_document_size: int = 10 * 1024 * 1024  # bytes
     max_documents_per_user: int = 20
+    max_reports_per_user: int = 100
     # Optional. With a key, questions can be read by Gemini. Never sent to the browser.
     llm_provider: str = ""  # empty or "gemini"; "none" switches it off
     gemini_api_key: SecretStr = SecretStr("")

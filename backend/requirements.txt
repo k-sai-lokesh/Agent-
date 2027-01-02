@@ -23,3 +23,5 @@ statsmodels==0.15.0
 # Gemini is called over its REST API, and PDFs are read, with pure-Python packages.
 httpx==0.29.0
 pypdf==7.4.2
+# PDF reports. Its one compiled dependency is replaced by a stand-in if blocked (app/compat.py).
+reportlab==5.1.3

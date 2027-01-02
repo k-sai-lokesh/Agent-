@@ -60,7 +60,7 @@ beforeEach(() => {
     { id: "s1", created_at: asha.created_at, expires_at: asha.created_at, current: true },
   ]);
   vi.mocked(dashboard.getDashboard).mockResolvedValue({
-    totals: { datasets: 2, rows: 1500, questions: 3, models: 1, documents: 0 },
+    totals: { datasets: 2, rows: 1500, questions: 3, models: 1, documents: 0, reports: 0 },
     quality: { average: 91.5, checked: 2, lowest: [{ dataset_id: "d1", name: "sales.csv", score: 85 }] },
     activity: [
       {
@@ -71,6 +71,7 @@ beforeEach(() => {
         dataset_id: "d1",
         sheet: 0,
         run_id: "r1",
+        report_id: null,
       },
     ],
     usage: [

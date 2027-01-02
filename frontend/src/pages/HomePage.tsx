@@ -12,7 +12,7 @@ import { getDashboard } from "../services/dashboard";
 import type { RunStatus } from "../types/agents";
 import type { Activity, Dashboard } from "../types/dashboard";
 
-const kindText = { upload: "Upload", question: "Question", model: "Training", document: "Document" };
+const kindText = { upload: "Upload", question: "Question", model: "Training", document: "Document", report: "Report" };
 
 function linkTo(item: Activity): string {
   if (item.kind === "question") {
@@ -20,6 +20,7 @@ function linkTo(item: Activity): string {
   }
   if (item.kind === "model") return `/predict/${item.dataset_id}`;
   if (item.kind === "upload") return `/datasets/${item.dataset_id}`;
+  if (item.kind === "report") return `/reports/${item.report_id}`;
   return "/documents";
 }
 
@@ -74,10 +75,11 @@ function Figures({ data }: { data: Dashboard }) {
     ["Questions asked", totals.questions],
     ["Models trained", totals.models],
     ["Documents", totals.documents],
+    ["Reports", totals.reports],
   ] as const;
   return (
     <>
-      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
         {tiles.map(([label, value]) => (
           <div
             key={label}

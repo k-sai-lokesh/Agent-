@@ -1,11 +1,12 @@
 export interface Activity {
-  kind: "upload" | "question" | "model" | "document";
+  kind: "upload" | "question" | "model" | "document" | "report";
   title: string;
   detail: string;
   at: string;
   dataset_id: string | null;
   sheet: number;
   run_id: string | null;
+  report_id: string | null;
 }
 
 export interface Dashboard {
@@ -15,6 +16,7 @@ export interface Dashboard {
     questions: number;
     models: number;
     documents: number;
+    reports: number;
   };
   quality: {
     average: number | null;

@@ -3,11 +3,11 @@
 **Multi-Agent Autonomous Data Analysis and Decision Engine**
 *Think Beyond Data. Decide with Intelligence.*
 
-Status: **Phases 1 to 6 and 8 to 10** are in place: accounts, CSV/Excel upload, data quality checks,
+Status: **Phases 1 to 6 and 8 to 11** are in place: accounts, CSV/Excel upload, data quality checks,
 analysis tools with charts, prediction, forecasting, what-ifs, recommendations, document search,
-and a LangGraph team of eight agents that answers typed questions. With a Gemini key, Gemini can
+and a LangGraph team of ten agents that answers typed questions and writes reports in PDF and Excel. With a Gemini key, Gemini can
 read the question and summarise the results; without one, fixed rules read it. There is also a
-dashboard, an agent monitor with live progress, and settings. Reports are not built yet. See [docs/plan.md](docs/plan.md).
+dashboard, an agent monitor with live progress, and settings. It is not deployed online yet. See [docs/plan.md](docs/plan.md).
 
 ## Run on Windows
 
@@ -88,8 +88,9 @@ fallbacks for the two seen so far and prints a warning when it uses one:
 |---|---|
 | `meteorjson` (inside LangGraph) | Python's `json` |
 | `psycopg` (database driver) | `pg8000` |
+| `Pillow` (loaded by the PDF library) | An empty stand-in; reports have no pictures |
 
-The Windows notification can still appear and is harmless for these two. If Windows blocks a
+The Windows notification can still appear and is harmless for these. If Windows blocks a
 machine learning library, the app still starts; prediction says what it could not load. To list every file
 Windows refuses to load, run this from `backend`:
 
@@ -126,6 +127,7 @@ flowchart LR
   S --> F[Predictive] --> P[Prescriptive] --> R[Supervisor review]
   S --> K[Research] --> P
   S -- nothing to run --> R
+  R -. report asked for .-> V[Visualization] --> W[Report writer]
 ```
 
 Only the agents a question needs do any work. It understands column names and words such as
@@ -137,6 +139,12 @@ Only the agents a question needs do any work. It understands column names and wo
 The **Dashboard** counts what you have. **Agents** shows what each one has done, and **Ask** shows
 them working while a question runs. **Settings** changes your name and password, signs out other
 devices and can delete your account with all its data. [How it works](docs/phase-10-explained.md).
+
+## Reports
+
+Open **Reports**, pick a dataset and press **Make the report**. Or ask a question on **Ask** and
+choose **Make a report**. Download it as PDF, Excel, CSV or JSON.
+[How it works](docs/phase-11-explained.md).
 
 ## Predict
 
@@ -227,5 +235,10 @@ Interactive documentation is at http://localhost:8000/docs.
 | `POST /api/documents/upload` | Upload a document (form fields `file`, `use_gemini`) | Yes |
 | `POST /api/documents/search` | Find passages (`query`, `use_gemini`) | Yes |
 | `DELETE /api/documents/{id}` | Delete a document | Yes |
+| `POST /api/reports/generate` | Make a report from `run_id`, or from `dataset_id` and `sheet` | Yes |
+| `GET /api/reports` | Your reports (`search`, `dataset_id`, `page`, `page_size`) | Yes |
+| `GET /api/reports/{id}` | One report's content | Yes |
+| `GET /api/reports/{id}/download` | As a file (`format`: `pdf`, `xlsx`, `csv`, `json`) | Yes |
+| `DELETE /api/reports/{id}` | Delete a report | Yes |
 | `GET /api/dashboard` | Your totals and recent activity (`utc_offset` in minutes) | Yes |
 | `GET /health`, `GET /ready` | Process and database status | No |

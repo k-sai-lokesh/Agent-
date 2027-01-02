@@ -76,7 +76,7 @@ describe("agents page", () => {
   it("shows what each agent did and links to the question", async () => {
     vi.mocked(agents.getAgentStatus).mockResolvedValue([
       agent,
-      { ...agent, name: "report", title: "Report writer", available: false, phase: 11,
+      { ...agent, name: "report", title: "Report writer", available: false, phase: 13,
         completed: 0, average_ms: null, last_run_at: null, recent: [] },
     ]);
     renderAt("/agents");
@@ -84,7 +84,7 @@ describe("agents page", () => {
     expect(work).toHaveTextContent("North leads.");
     expect(within(work).getByRole("link")).toHaveAttribute("href", "/ask/d1?run=r1&sheet=0");
     const report = screen.getByRole("region", { name: "Report writer" });
-    expect(report).toHaveTextContent("Not built yet (Phase 11)");
+    expect(report).toHaveTextContent("Not built yet (Phase 13)");
     expect(report).toHaveTextContent("No work recorded yet.");
   });
 });
@@ -117,7 +117,7 @@ describe("settings", () => {
       { id: "s2", created_at: at, expires_at: at, current: false },
     ]);
     vi.mocked(dashboard.getDashboard).mockResolvedValue({
-      totals: { datasets: 2, rows: 10, questions: 3, models: 0, documents: 1 },
+      totals: { datasets: 2, rows: 10, questions: 3, models: 0, documents: 1, reports: 0 },
       quality: { average: null, checked: 0, lowest: [] },
       activity: [],
       usage: [],

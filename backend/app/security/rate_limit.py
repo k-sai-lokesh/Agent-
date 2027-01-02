@@ -58,3 +58,5 @@ analytics_limiter = RateLimiter(limit=120, window_seconds=600)
 agent_limiter = RateLimiter(limit=60, window_seconds=600)
 # Training is the most expensive thing a user can ask for.
 training_limiter = RateLimiter(limit=40, window_seconds=600)
+# Building a file takes a moment, so downloads and new reports are counted together.
+report_limiter = RateLimiter(limit=60, window_seconds=600)

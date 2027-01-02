@@ -13,7 +13,7 @@ client = TestClient(app)
 def test_health_reports_service_and_version() -> None:
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "service": "AgentIQ", "version": "0.9.0"}
+    assert response.json() == {"status": "ok", "service": "AgentIQ", "version": "0.10.0"}
     assert response.headers["x-request-id"]
 
 

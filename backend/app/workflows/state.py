@@ -16,6 +16,8 @@ class AgentState(TypedDict, total=False):
     dataset_schema: list[dict]
     row_count: int
     column_count: int
+    dataset_name: str
+    sheet_name: str
     # agent outputs. Each analyst writes its own key, so they can run side by side.
     data_quality_results: dict
     analytical_plan: dict
@@ -34,6 +36,9 @@ class AgentState(TypedDict, total=False):
     narrative: str | None
     suggestions: list[str]
     workflow_status: str
+    # only when a report was asked for
+    visualization_results: dict
+    report_content: dict
     # appended to by several agents
     execution_trace: Annotated[list[dict], operator.add]
     warnings: Annotated[list[str], operator.add]

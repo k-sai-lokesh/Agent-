@@ -67,15 +67,6 @@ def test_an_unclear_question_runs_no_analysis(sales) -> None:
     assert body["suggestions"]
 
 
-def test_an_agent_that_is_not_built_is_reported_as_skipped(sales) -> None:
-    client, dataset_id = sales
-    body = ask(client, dataset_id, "Export this as a PDF").json()
-    assert body["status"] == "not_available"
-    step = next(s for s in body["steps"] if s["agent"] == "report")
-    assert step["status"] == "skipped"
-    assert body["answer"] == ["PDF and Excel reports are not built yet (Phase 11)."]
-
-
 # Two years of monthly revenue rising by 10 a month.
 MONTHS = b"date,region,revenue\n" + b"".join(
     f"{2024 + i // 12}-{i % 12 + 1:02d}-{day},{region},{100 + i * 10}\n".encode()
@@ -217,10 +208,7 @@ def test_requires_sign_in_and_a_real_question(client: TestClient, sales) -> None
 def test_lists_all_ten_agents_and_which_exist(sales) -> None:
     body = sales[0].get("/api/agents").json()
     assert len(body) == 10
-    assert [a["name"] for a in body if a["available"]] == [
-        "supervisor", "data_engineer", "data_quality", "descriptive", "diagnostic",
-        "predictive", "prescriptive", "research",
-    ]
+    assert all(a["available"] for a in body)
 
 
 def test_compares_months_when_the_data_covers_only_one_quarter(sales) -> None:
@@ -233,6 +221,8 @@ def test_compares_months_when_the_data_covers_only_one_quarter(sales) -> None:
 
 def test_the_answer_says_which_part_was_not_answered(sales) -> None:
     client, dataset_id = sales
-    body = ask(client, dataset_id, "Rank region by revenue and export it as a PDF").json()
-    assert body["status"] == "partial"
-    assert body["answer"][-1] == "PDF and Excel reports are not built yet (Phase 11)."
+    body = ask(
+        client, dataset_id, "Rank region by revenue and what does the policy document say?"
+    ).json()
+    assert body["status"] == "partial", body
+    assert body["answer"][-1] == "You have no documents yet. Add them on the Documents page."

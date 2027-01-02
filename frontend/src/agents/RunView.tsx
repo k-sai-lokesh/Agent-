@@ -1,5 +1,6 @@
 import ResultView from "../analytics/ResultView";
 import Panel from "../components/visual/Panel";
+import MakeReport from "../reports/MakeReport";
 import type { AgentInfo, Execution, RunStatus } from "../types/agents";
 import AgentSteps from "./AgentSteps";
 
@@ -40,6 +41,7 @@ export default function RunView({ run, agents }: { run: Execution; agents: Agent
         </ul>
         <List title="Choices made for you" items={run.plan.assumptions} />
         <List title="Keep in mind" items={[...run.plan.notes, ...run.warnings]} />
+        <MakeReport run={run} />
       </Panel>
 
       {run.narrative && (
